@@ -1,4 +1,4 @@
-﻿SNP ID,arrray,pop,LG,freq,Pos,Base_A,Base_a,FG_Nreads,LG_Nreads,SR_Nreads,SL_Nreads,TL_Nreads,WB_Nreads,WT_Nreads,WK_Nreads,FG_N_A,LG_N_A,SR_N_A,SL_N_A,TL_N_A,WB_N_A,WT_N_A,WK_N_A
+﻿SNP.ID,arrray,pop,LG,freq,Pos,Base_A,Base_a,FG_Nreads,LG_Nreads,SR_Nreads,SL_Nreads,TL_Nreads,WB_Nreads,WT_Nreads,WK_Nreads,FG_N_A,LG_N_A,SR_N_A,SL_N_A,TL_N_A,WB_N_A,WT_N_A,WK_N_A
 97,Limnetic,LG,chrI,0.688,703740,T,C,147,125,147,144,115,112,135,132,0,86,0,0,0,0,0,0
 98,Limnetic,LG,chrII,0.763779528,15917728,T,C,155,127,132,120,129,146,133,109,0,97,0,0,0,0,0,0
 99,Limnetic,LG,chrII,0.745098039,15926957,A,C,159,102,105,145,115,114,138,107,0,76,0,0,0,0,0,0
