@@ -573,13 +573,14 @@ grid.arrange(loon_bd, loon_cpd, loon_ed, loon_sn, loon_hl, nrow=1)
 #### individual ancestry graphs ####
 
 ## plotting individuals
-ind<- loon %>% select(fish, lake, FG_round, TL_round, WB_round, WT_round, LG_round, SL_round, SR_round, WK_round)
-ind<- ind %>% gather(source, prop, FG_round:WK_round) %>%
+ind1<- data %>% filter(lake=="LP") %>% 
+  select(fish, lake, FG_round, TL_round, WB_round, WT_round, LG_round, SL_round, SR_round, WK_round)
+ind2<- ind1 %>% gather(source, prop, FG_round:WK_round) %>%
   mutate(source=substr(source,1,2), fish=as.factor(fish))
 
-ind$source<-factor(ind$source, levels = c("FG","TL","WB","WT","LG","SL","SR","WK"))
+ind2$source<-factor(ind$source, levels = c("FG","TL","WB","WT","LG","SL","SR","WK"))
 
-ggplot(ind, aes(x=factor(fish), y=prop, fill=source))+
+ggplot(ind2, aes(x=factor(fish), y=prop, fill=source))+
   geom_bar(position = "fill", stat = "identity")+
   theme_void()+
   scale_fill_manual(values = c("#feedde","#fdbe85","#fd8d3c","#d94701",
@@ -595,6 +596,17 @@ ggplot(ind, aes(x=factor(fish), y=prop, fill=source))+
         legend.title = element_text(size = 18),
         plot.title = element_text(size = 28, hjust = 0.5, color = "darkorange2"))
 
+pureFG<-filter(ind1,TL_round==0,WB_round==0,WT_round==0)
+nrow(pureFG)
+
+pureTL<-filter(ind1,FG_round==0,WB_round==0,WT_round==0)
+nrow(pureTL)
+
+pureWB<-filter(ind1,TL_round==0,FG_round==0,WT_round==0)
+nrow(pureWB)
+
+pureWT<-filter(ind1,TL_round==0,WB_round==0,FG_round==0)
+nrow(pureWT)
 
 #### GxE ####
 
@@ -818,7 +830,8 @@ lp_bd <- ggplot(lp, aes(WB_round, adj.body.depth, color=sex))+
   xlab("")+
   theme(plot.title = element_text(hjust=0.5, size=16),
         axis.title = element_text(size=12),
-        panel.grid = element_blank())
+        panel.grid = element_blank(),
+        legend.position = "none")
 summary(lm(adj.body.depth ~ WB_round, lp))
 
 ## cpd
@@ -830,7 +843,8 @@ lp_cpd<- ggplot(lp, aes(WB_round, adj.cp.depth, color=sex))+
   xlab("")+
   theme(plot.title = element_text(hjust=0.5, size=16),
         axis.title = element_text(size=12),
-        panel.grid = element_blank())
+        panel.grid = element_blank(),
+        legend.position = "none")
 summary(lm(adj.cp.depth ~ WB_round, lp))
 
 # ed
@@ -842,7 +856,8 @@ lp_ed <- ggplot(lp, aes(WB_round, adj.eye.diameter, color=sex))+
   xlab("")+
   theme(plot.title = element_text(hjust=0.5, size=16),
         axis.title = element_text(size=12),
-        panel.grid = element_blank())
+        panel.grid = element_blank(),
+        legend.position = "none")
 summary(lm(adj.eye.diameter ~ WB_round, lp))
 
 ## hl
@@ -853,7 +868,8 @@ lp_hl<-ggplot(lp, aes(WB_round, adj.head.length, color=sex))+
   ylab("")+
   xlab("")+
   theme(axis.title = element_text(size=12),
-        panel.grid = element_blank())
+        panel.grid = element_blank(),
+        legend.position = "none")
 summary(lm(adj.head.length ~ WB_round, lp))
 
 ## sn
@@ -863,7 +879,8 @@ lp_sn<-ggplot(lp, aes(WB_round, adj.snout.length, color=sex))+
   theme_bw()+
   ylab("")+
   xlab("")+
-  theme(panel.grid = element_blank())
+  theme(panel.grid = element_blank(),
+        legend.position = "none")
 summary(lm(adj.snout.length ~ WB_round, lp))
 
 ## CC
@@ -880,7 +897,8 @@ cc_bd <- ggplot(cc, aes(WB_round, adj.body.depth, color=sex))+
   xlab("")+
   theme(plot.title = element_text(hjust=0.5, size=16),
         axis.title = element_text(size=12),
-        panel.grid = element_blank())
+        panel.grid = element_blank(),
+        legend.position = "none")
 summary(lm(adj.body.depth ~ WB_round, cc))
 
 ## cpd
@@ -891,7 +909,8 @@ cc_cpd<- ggplot(cc, aes(WB_round, adj.cp.depth, color=sex))+
   ylab("")+
   xlab("")+
   theme(axis.title = element_text(size=12),
-        panel.grid = element_blank())
+        panel.grid = element_blank(),
+        legend.position = "none")
 summary(lm(adj.cp.depth ~ WB_round, cc))
 
 # ed
@@ -902,7 +921,8 @@ cc_ed <- ggplot(cc, aes(WB_round, adj.eye.diameter, color=sex))+
   ylab("")+
   xlab("")+
   theme(axis.title = element_text(size=12),
-        panel.grid = element_blank())
+        panel.grid = element_blank(),
+        legend.position = "none")
 summary(lm(adj.eye.diameter ~ WB_round, cc))
 
 ## hl
@@ -913,7 +933,8 @@ cc_hl<-ggplot(cc, aes(WB_round, adj.head.length, color=sex))+
   ylab("")+
   xlab("")+
   theme(axis.title = element_text(size=12),
-        panel.grid = element_blank())
+        panel.grid = element_blank(),
+        legend.position = "none")
 summary(lm(adj.head.length ~ WB_round, cc))
 
 ## sn
@@ -924,7 +945,8 @@ cc_sn<-ggplot(cc, aes(WB_round, adj.snout.length, color=sex))+
   ylab("")+
   xlab("")+
   theme(axis.title = element_text(size=12),
-        panel.grid = element_blank())
+        panel.grid = element_blank(),
+        legend.position = "none")
 summary(lm(adj.snout.length ~ WB_round, cc))
 
 ## LL
@@ -941,7 +963,8 @@ ll_bd <- ggplot(ll, aes(WB_round, adj.body.depth, color=sex))+
   xlab("")+
   theme(plot.title = element_text(hjust=0.5, size=16),
         axis.title = element_text(size=12),
-        panel.grid = element_blank())
+        panel.grid = element_blank(),
+        legend.position = "none")
 summary(lm(adj.body.depth ~ WB_round, ll))
 
 ## cpd
@@ -952,7 +975,8 @@ ll_cpd<- ggplot(ll, aes(WB_round, adj.cp.depth, color=sex))+
   ylab("")+
   xlab("")+
   theme(axis.title = element_text(size=12),
-        panel.grid = element_blank())
+        panel.grid = element_blank(),
+        legend.position = "none")
 summary(lm(adj.cp.depth ~ WB_round, ll))
 
 # ed
@@ -963,7 +987,8 @@ ll_ed <- ggplot(ll, aes(WB_round, adj.eye.diameter, color=sex))+
   ylab("")+
   xlab("")+
   theme(axis.title = element_text(size=12),
-        panel.grid = element_blank())
+        panel.grid = element_blank(),
+        legend.position = "none")
 summary(lm(adj.eye.diameter ~ WB_round, ll))
 
 ## hl
@@ -974,7 +999,8 @@ ll_hl<-ggplot(ll, aes(WB_round, adj.head.length, color=sex))+
   ylab("")+
   xlab("")+
   theme(axis.title = element_text(size=12),
-        panel.grid = element_blank())
+        panel.grid = element_blank(),
+        legend.position = "none")
 summary(lm(adj.head.length ~ WB_round, ll))
 
 ## sn
@@ -985,7 +1011,8 @@ ll_sn<-ggplot(ll, aes(WB_round, adj.snout.length, color=sex))+
   ylab("")+
   xlab("")+
   theme(axis.title = element_text(size=12),
-        panel.grid = element_blank())
+        panel.grid = element_blank(),
+        legend.position = "none")
 summary(lm(adj.snout.length ~ WB_round, ll))
 
 ## plotting all
