@@ -10,7 +10,7 @@ benthic_all<-read.csv("./02_tidy-data/benthic-ancestry-allsnps.csv") %>%
 benthic_best<-read.csv("./02_tidy-data/benthic-ancestry-bestsnps.csv") %>% 
   mutate(lake=factor(substr(fish,1,2)))
 
-comp<-benthic_all[,6:9] == benthic_best[,6:9]
+comp<-benthic_all[,2:5] == benthic_best[,2:5]
 ((nrow(comp)*ncol(comp))-sum(comp))/2
 
 ## loading limnetic data
@@ -20,7 +20,7 @@ limnetic_all<-read.csv("./02_tidy-data/limnetic-ancestry-allsnps.csv") %>%
 limnetic_best<-read.csv("./02_tidy-data/limnetic-ancestry-bestsnps.csv") %>% 
   mutate(lake=factor(substr(fish,1,2)))
 
-comp<-limnetic_all[,6:9] == limnetic_best[,6:9]
+comp<-limnetic_all[,2:5] == limnetic_best[,2:5]
 ((nrow(comp)*ncol(comp))-sum(comp))/2
 
 ## combining data
@@ -38,32 +38,42 @@ summary(data_best)
 data_best[rowSums(data_best[,3:10], na.rm = T) == 0,3:10]<-c(rep(NA,8))
 
 ## fixing loon
+nsnp_ben<-74
+nsnp_lim<-84
+nsnp_cor<-nsnp_ben/nsnp_lim
+nsnp_cor<-mean(rowSums(filter(benthic_all, !lake=="LO")[,6:9])[rowSums(filter(benthic_all, !lake=="LO")[,6:9])>0])/mean(rowSums(filter(limnetic_all, !lake=="LO")[,6:9])[rowSums(filter(limnetic_all, !lake=="LO")[,6:9])>0])
+
 loonB_all<- benthic_all %>% filter(lake == "LO")
-loonL_all<- limnetic_all %>% filter(lake == "LO")
+loonL_all<- limnetic_all %>% filter(lake == "LO") %>% 
+  mutate(LG_raw = LG_raw*nsnp_cor,
+         SL_raw = SL_raw*nsnp_cor,
+         SR_raw = SR_raw*nsnp_cor,
+         WK_raw = WK_raw*nsnp_cor)
 loon_all<- full_join(loonB_all,loonL_all, by=c("fish","lake")) %>% 
-  select(fish,lake,FG_prop,TL_prop,WB_prop,WT_prop,LG_prop,SL_prop,SR_prop,WK_prop) %>% 
-  mutate(FG = FG_prop/(FG_prop+TL_prop+WB_prop+WT_prop+LG_prop+SL_prop+SR_prop+WK_prop),
-         TL = TL_prop/(FG_prop+TL_prop+WB_prop+WT_prop+LG_prop+SL_prop+SR_prop+WK_prop),
-         WB = WB_prop/(FG_prop+TL_prop+WB_prop+WT_prop+LG_prop+SL_prop+SR_prop+WK_prop),
-         WT = WT_prop/(FG_prop+TL_prop+WB_prop+WT_prop+LG_prop+SL_prop+SR_prop+WK_prop),
-         LG = LG_prop/(FG_prop+TL_prop+WB_prop+WT_prop+LG_prop+SL_prop+SR_prop+WK_prop),
-         SL = SL_prop/(FG_prop+TL_prop+WB_prop+WT_prop+LG_prop+SL_prop+SR_prop+WK_prop),
-         SR = SR_prop/(FG_prop+TL_prop+WB_prop+WT_prop+LG_prop+SL_prop+SR_prop+WK_prop),
-         WK = WK_prop/(FG_prop+TL_prop+WB_prop+WT_prop+LG_prop+SL_prop+SR_prop+WK_prop),) %>% 
+  select(fish,lake,FG_raw,TL_raw,WB_raw,WT_raw,LG_raw,SL_raw,SR_raw,WK_raw) %>% 
+  mutate(FG = FG_raw/(FG_raw+TL_raw+WB_raw+WT_raw+LG_raw+SL_raw+SR_raw+WK_raw),
+         TL = TL_raw/(FG_raw+TL_raw+WB_raw+WT_raw+LG_raw+SL_raw+SR_raw+WK_raw),
+         WB = WB_raw/(FG_raw+TL_raw+WB_raw+WT_raw+LG_raw+SL_raw+SR_raw+WK_raw),
+         WT = WT_raw/(FG_raw+TL_raw+WB_raw+WT_raw+LG_raw+SL_raw+SR_raw+WK_raw),
+         LG = LG_raw/(FG_raw+TL_raw+WB_raw+WT_raw+LG_raw+SL_raw+SR_raw+WK_raw),
+         SL = SL_raw/(FG_raw+TL_raw+WB_raw+WT_raw+LG_raw+SL_raw+SR_raw+WK_raw),
+         SR = SR_raw/(FG_raw+TL_raw+WB_raw+WT_raw+LG_raw+SL_raw+SR_raw+WK_raw),
+         WK = WK_raw/(FG_raw+TL_raw+WB_raw+WT_raw+LG_raw+SL_raw+SR_raw+WK_raw),) %>% 
   select(fish,lake,FG,TL,WB,WT,LG,SL,SR,WK)
 
+mean(rowSums(filter(benthic_best, !lake=="LO")[,6:9])[rowSums(filter(benthic_best, !lake=="LO")[,6:9])>0])/mean(rowSums(filter(limnetic_best, !lake=="LO")[,6:9])[rowSums(filter(limnetic_best, !lake=="LO")[,6:9])>0])
 loonB_best<- benthic_best %>% filter(lake == "LO")
 loonL_best<- limnetic_best %>% filter(lake == "LO")
 loon_best<- full_join(loonB_best,loonL_best, by=c("fish","lake")) %>% 
-  select(fish,lake,FG_prop,TL_prop,WB_prop,WT_prop,LG_prop,SL_prop,SR_prop,WK_prop) %>% 
-  mutate(FG = FG_prop/(FG_prop+TL_prop+WB_prop+WT_prop+LG_prop+SL_prop+SR_prop+WK_prop),
-         TL = TL_prop/(FG_prop+TL_prop+WB_prop+WT_prop+LG_prop+SL_prop+SR_prop+WK_prop),
-         WB = WB_prop/(FG_prop+TL_prop+WB_prop+WT_prop+LG_prop+SL_prop+SR_prop+WK_prop),
-         WT = WT_prop/(FG_prop+TL_prop+WB_prop+WT_prop+LG_prop+SL_prop+SR_prop+WK_prop),
-         LG = LG_prop/(FG_prop+TL_prop+WB_prop+WT_prop+LG_prop+SL_prop+SR_prop+WK_prop),
-         SL = SL_prop/(FG_prop+TL_prop+WB_prop+WT_prop+LG_prop+SL_prop+SR_prop+WK_prop),
-         SR = SR_prop/(FG_prop+TL_prop+WB_prop+WT_prop+LG_prop+SL_prop+SR_prop+WK_prop),
-         WK = WK_prop/(FG_prop+TL_prop+WB_prop+WT_prop+LG_prop+SL_prop+SR_prop+WK_prop),) %>% 
+  select(fish,lake,FG_raw,TL_raw,WB_raw,WT_raw,LG_raw,SL_raw,SR_raw,WK_raw) %>% 
+  mutate(FG = FG_raw/(FG_raw+TL_raw+WB_raw+WT_raw+LG_raw+SL_raw+SR_raw+WK_raw),
+         TL = TL_raw/(FG_raw+TL_raw+WB_raw+WT_raw+LG_raw+SL_raw+SR_raw+WK_raw),
+         WB = WB_raw/(FG_raw+TL_raw+WB_raw+WT_raw+LG_raw+SL_raw+SR_raw+WK_raw),
+         WT = WT_raw/(FG_raw+TL_raw+WB_raw+WT_raw+LG_raw+SL_raw+SR_raw+WK_raw),
+         LG = LG_raw/(FG_raw+TL_raw+WB_raw+WT_raw+LG_raw+SL_raw+SR_raw+WK_raw),
+         SL = SL_raw/(FG_raw+TL_raw+WB_raw+WT_raw+LG_raw+SL_raw+SR_raw+WK_raw),
+         SR = SR_raw/(FG_raw+TL_raw+WB_raw+WT_raw+LG_raw+SL_raw+SR_raw+WK_raw),
+         WK = WK_raw/(FG_raw+TL_raw+WB_raw+WT_raw+LG_raw+SL_raw+SR_raw+WK_raw),) %>% 
   select(fish,lake,FG,TL,WB,WT,LG,SL,SR,WK)
 
 ## rounding loon
@@ -121,3 +131,8 @@ write.csv(data_all, file = "./02_tidy-data/final-ancestry-allsnps.csv",
 
 write.csv(data_best, file = "./02_tidy-data/final-ancestry-bestsnps.csv",
           quote = F, row.names = F)
+
+## comparing
+comp<-data_all[,3:10] == data_best[,3:10]
+comp[is.na(comp)]<-TRUE
+(((nrow(comp)*ncol(comp))-sum(comp))/2)/nrow(data_all)

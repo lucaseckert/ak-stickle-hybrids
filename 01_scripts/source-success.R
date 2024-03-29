@@ -4,19 +4,19 @@
 library(tidyverse)
 
 ## loading data
-data<-read_csv("./02_tidy-data/final-ancestry-bestsnps.csv")
+data<-read_csv("./02_tidy-data/final-ancestry-allsnps.csv")
 data$lake<-factor(data$lake)
 
 ## grouping by pop and computing proportional success
 popData<- as.data.frame(data %>% group_by(lake) %>% 
-                          summarise(FG_total=sum(FG_prop, na.rm = T),
-                                    TL_total=sum(TL_prop, na.rm = T),
-                                    WB_total=sum(WB_prop, na.rm = T),
-                                    WT_total=sum(WT_prop, na.rm = T),
-                                    LG_total=sum(LG_prop, na.rm = T),
-                                    SL_total=sum(SL_prop, na.rm = T),
-                                    SR_total=sum(SR_prop, na.rm = T),
-                                    WK_total=sum(WK_prop, na.rm = T),)) %>%
+                          summarise(FG_total=sum(FG, na.rm = T),
+                                    TL_total=sum(TL, na.rm = T),
+                                    WB_total=sum(WB, na.rm = T),
+                                    WT_total=sum(WT, na.rm = T),
+                                    LG_total=sum(LG, na.rm = T),
+                                    SL_total=sum(SL, na.rm = T),
+                                    SR_total=sum(SR, na.rm = T),
+                                    WK_total=sum(WK, na.rm = T),)) %>%
   mutate(FG_prop=(FG_total/(FG_total+TL_total+WB_total+WT_total+LG_total+SL_total+SR_total+WK_total)),
          TL_prop=(TL_total/(FG_total+TL_total+WB_total+WT_total+LG_total+SL_total+SR_total+WK_total)),
          WB_prop=(WB_total/(FG_total+TL_total+WB_total+WT_total+LG_total+SL_total+SR_total+WK_total)),
@@ -67,7 +67,7 @@ ggplot(popData, aes(x=lake, y=prop, fill=source))+
         axis.text.y = element_text(size=18))
 
 
-## need to make this a change in proportion usign the stocking data
+## need to make this a change in proportion using the stocking data
 
 ## individual level plots
 LO <- data %>% filter(lake=="LO") %>% 

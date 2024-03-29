@@ -194,10 +194,11 @@ colnames(data_final)=colnames(data[,1:4])
 rowSums(data_final)
 data_final[rowSums(data_final)==0,]
 
-## adding back the raw props
-data_final<-cbind(data[,5:8],data_final)
+## adding back the raw scores
+data_final<-cbind(data_final, data[,1:4])
 data_final$fish<-rownames(data_final)
 data_final <- data_final[, c(9, 1:4, 5:8)]
+colnames(data_final)[6:9]<-c("LG_raw","SL_raw","SR_raw","WK_raw")
 
 ## save results
 write.csv(data_final, file = "02_tidy-data/limnetic-ancestry-allsnps.csv",
@@ -383,10 +384,11 @@ colnames(data_final)=colnames(data[,1:4])
 rowSums(data_final)
 data_final[rowSums(data_final)==0,]
 
-## adding back the raw props
-data_final<-cbind(data[,5:8],data_final)
+## adding back the raw scores
+data_final<-cbind(data_final, data[,1:4])
 data_final$fish<-rownames(data_final)
 data_final <- data_final[, c(9, 1:4, 5:8)]
+colnames(data_final)[6:9]<-c("LG_raw","SL_raw","SR_raw","WK_raw")
 
 ## save results
 write.csv(data_final, file = "02_tidy-data/limnetic-ancestry-bestsnps.csv",
