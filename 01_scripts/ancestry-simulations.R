@@ -5,20 +5,30 @@ library(tidyverse)
 
 ## general parameters
 N_loci <- 100
-generations <- 2
+generations <- 3
 Popsize <- 1000
 Nfish_per_source <- 250
 N_pops_mixed <- 4
 
 ## limnetic all snp parameters
-N_loci_A<-20
+# N_loci_A<-20
+# freq_A<-0.70
+# N_loci_B<-17
+# freq_B<-0.90
+# N_loci_C<-24
+# freq_C<-0.90
+# N_loci_D<-23
+# freq_D<-0.81
+
+## benthic all snp parameters
+N_loci_A<-23
 freq_A<-0.70
-N_loci_B<-17
-freq_B<-0.90
-N_loci_C<-24
-freq_C<-0.90
-N_loci_D<-23
-freq_D<-0.81
+N_loci_B<-20
+freq_B<-1
+N_loci_C<-18
+freq_C<-0.75
+N_loci_D<-13
+freq_D<-0.73
 
 ## genomes for each population NEED TO FIX THIS
 popA <- matrix(c(sample(c(rep("A",2*N_loci*freq_A),rep("a",(2*N_loci)-(2*N_loci*freq_A)))),rep("X",600)),nrow = 2)
@@ -46,7 +56,7 @@ reproduce <- function(ParentPopulation){
     sire <- ParentPopulation[sample(c(1:length(ParentPopulation)),1)][[1]]
     egghaploid <- c()
     spermhaploid <- c()
-    for(l in 1:(4*Nloci)){
+    for(l in 1:(4*N_loci)){
       egghaploid <- c(egghaploid, dam[rbinom(1,1,0.5)+1,l])
       spermhaploid <- c(spermhaploid, sire[rbinom(1,1,0.5)+1,l])
     }
@@ -132,4 +142,21 @@ sum(Nwrong_bins > 0)/nrow(actual_ancestry_round)*100
 ## number where we missed a pop
 Freq_dropout <-  rowSums(1*as.matrix((actual_ancestry_round > 0) & (inferred_ancestry_round == 0)))
 (sum(Freq_dropout>0) / length(Freq_dropout))*100
+
+lim_F1_wrong<-c(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+lim_F1_drop<-c(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+
+ben_F1_wrong<-c(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+ben_F1_drop<-c(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+
+lim_F2_wrong<-c(4.9, 3.8, 4.0, 3.8, 4.3, 5.2, 6.4, 4.5, 5.3, 5.1)
+lim_F2_drop<-c(2.8, 2.0, 2.2, 2.0, 2.2, 2.4, 3.2, 2.2, 3.1, 2.4)
+mean(lim_F2_wrong)
+mean(lim_F2_drop)
+
+ben_F2_wrong<-c(8.8, 8.8, 6.4, 9.3, 8.2, 9.0, 12.8, 11.8, 6.3, 7.9)
+ben_F2_drop<-c(4.8, 5.5, 3.8, 3.9, 3.4, 4.7, 5.7, 6.2, 3.7, 3.5)
+mean(ben_F2_wrong)
+mean(ben_F2_drop)
+
 

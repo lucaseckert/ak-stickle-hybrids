@@ -26,6 +26,10 @@ popsnp<-mutate(popsnp, pop_freq = case_when(pop == "LG" ~ popfreq[[1,2]],
                                             pop == "SL" ~ popfreq[[2,2]],
                                             pop == "SR" ~ popfreq[[3,2]],
                                             pop == "WK" ~ popfreq[[4,2]]))
+LG_freq<-popfreq[[1,2]]
+SL_freq<-popfreq[[2,2]]
+SR_freq<-popfreq[[3,2]]
+WK_freq<-popfreq[[4,2]]
 
 ## read in fish snp data
 fish1<-read_csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-1.csv")
@@ -47,8 +51,162 @@ fish$lake<-factor(substr(fish$SAMPLE.ID,1,2))
 lakes<-c("CL","FL","HL","RL","LO")
 fish<-filter(fish, lake %in% lakes)
 
+## filter SNPs
+fish<-select(fish, -all_of(bad_snps))
+
 ## replace NCs
 fish[fish == "NC"] <- "NN"
+
+## count NN's
+LG_snps<-filter(popsnp, pop=="LG")$SNP.ID
+SL_snps<-filter(popsnp, pop=="SL")$SNP.ID
+SR_snps<-filter(popsnp, pop=="SR")$SNP.ID
+WK_snps<-filter(popsnp, pop=="WK")$SNP.ID
+
+fish2<-fish
+fish2$LG_N<-length(LG_snps)-rowSums(fish2[,LG_snps]=="NN")
+fish2$SL_N<-length(SL_snps)-rowSums(fish2[,SL_snps]=="NN")
+fish2$SR_N<-length(SR_snps)-rowSums(fish2[,SR_snps]=="NN")
+fish2$WK_N<-length(WK_snps)-rowSums(fish2[,WK_snps]=="NN")
+
+weighting<-fish2 %>% mutate(LG_W=0.25/(LG_N/(LG_N+SL_N+SR_N+WK_N)),
+                            SL_W=0.25/(SL_N/(LG_N+SL_N+SR_N+WK_N)),
+                            SR_W=0.25/(SR_N/(LG_N+SL_N+SR_N+WK_N)),
+                            WK_W=0.25/(WK_N/(LG_N+SL_N+SR_N+WK_N))) %>% 
+  select(LG_W,SL_W,SR_W,WK_W) %>% 
+  as.data.frame()
+rownames(weighting)<-fish2$SAMPLE.ID
+
+weighting$LG_W<-weighting$LG_W*(1/LG_freq)
+weighting$SL_W<-weighting$SL_W*(1/SL_freq)
+weighting$SR_W<-weighting$SR_W*(1/SR_freq)
+weighting$WK_W<-weighting$WK_W*(1/WK_freq)
+
+## scores
+fish0<-t(fish)
+colnames(fish0)<-fish0[1,]
+fish1<-as.data.frame(fish0[-1,])
+fish1<-fish1[1:84,]
+fish2<-fish1[order(match(rownames(fish1), popsnp$SNP.ID)),]
+fish3<-data.frame(t(fish2))
+colnames(fish3)<-rownames(fish2)
+
+## list of SNP bases
+snps<-popsnp$Base_A
+
+## scores for bases
+for (i in 1:ncol(fish3)) {
+  fish3[[paste0(names(fish3)[i], "_score")]] <- sapply(fish3[[i]], function(x) str_count(x, snps[i]))
+}
+fish5<-select(fish3,'98_score':'192_score')
+
+## summing scores and homozygosity
+data_raw<-data.frame(fish=rownames(fish5),
+                     LG = rowSums(fish5[,as.numeric(rownames(popsnp[popsnp$pop=="LG",]))]),
+                     SL = rowSums(fish5[,as.numeric(rownames(popsnp[popsnp$pop=="SL",]))]),
+                     SR = rowSums(fish5[,as.numeric(rownames(popsnp[popsnp$pop=="SR",]))]),
+                     WK = rowSums(fish5[,as.numeric(rownames(popsnp[popsnp$pop=="WK",]))]),
+                     LG_homo = rowSums(fish5[,as.numeric(rownames(popsnp[popsnp$pop=="LG",]))]>1),
+                     SL_homo = rowSums(fish5[,as.numeric(rownames(popsnp[popsnp$pop=="SL",]))]>1),
+                     SR_homo = rowSums(fish5[,as.numeric(rownames(popsnp[popsnp$pop=="SR",]))]>1),
+                     WK_homo = rowSums(fish5[,as.numeric(rownames(popsnp[popsnp$pop=="WK",]))]>1))
+
+## weighting
+rownames(data_raw)==rownames(weighting)
+data<-data_raw[,2:5]*weighting
+data_raw_w<-data_raw[,2:5]*weighting
+
+## proportions
+data<-data %>% mutate(LG_prop=LG/(LG+SL+SR+WK),
+                      SL_prop=SL/(LG+SL+SR+WK),
+                      SR_prop=SR/(LG+SL+SR+WK),
+                      WK_prop=WK/(LG+SL+SR+WK))
+
+## fractions based on max generations
+maxGen<-2
+cats<-2^maxGen
+
+## function for rounding while preserving the sum of the rows
+sum.round <- function(x, digits = 0) {
+  x<-as.numeric(x)
+  up <- 10 ^ digits
+  x <- x * up
+  y <- floor(x)
+  indices <- tail(order(x-y), round(sum(x)) - sum(y))
+  y[indices] <- y[indices] + 1
+  y / up
+}
+
+## rounding the proportions and checking sums
+data[is.na(data)] <- 0
+data_final<-as.data.frame(t(apply(data[,5:8]*cats,1,sum.round)))/cats
+colnames(data_final)=colnames(data[,1:4])
+rowSums(data_final)
+data_final[rowSums(data_final)==0,]
+
+## adding back homozygosity and raw counts
+data_final<-cbind(data_final, data_raw[,6:9], data_raw[,2:5])
+data_final$fish<-rownames(data_final)
+colnames(data_final)[9:12]<-c("LG_raw","SL_raw","SR_raw","WK_raw")
+
+## df for checking homozygosity
+no_loon<-data_final %>% mutate(lake=factor(substr(fish,1,2))) %>% 
+  filter(lake != "LO")
+
+## homozygosity of pure types
+pures<-no_loon[rowSums(no_loon[1:4]==1)>0,]
+pures[rowSums(pures[,5:8]>1)==0,] ## HL08, HL27, HL33 are errors
+rownames(pures[rowSums(pures[,5:8]>1)==0,])
+data_final[rownames(pures[rowSums(pures[,5:8]>1)==0,]),1:4]<-c(NA,NA,NA,NA)
+
+## homozygosity of 50/50s
+fifties<-no_loon[rowSums(no_loon[1:4]==0.5)==2,]
+fifties2<-fifties[rowSums(fifties[,5:8]>2)==1,]
+fifties2[rowSums(fifties2[,5:8]>0)<2,] ## CL20, HL85, RL12, RL16 might be 75/25
+data_raw_w[rownames(fifties2[rowSums(fifties2[,5:8]>0)<2,]),]
+##data_final[c("CL21L020","HL21L085"),1:4] <- c(0.25,0,0.75,0)
+##data_final[c("RL21L012","RL21L016"),1:4] <- c(0.25,0,0,0.75)
+
+## homozygosity of 75/25
+backs<-no_loon[rowSums(no_loon[,1:4]==0.75)>0,]
+backs[rowSums(backs[,5:8]>1)==0,] ## CL84, HL44, HL87, RL01, RL73 might be 50/50
+backs[rowSums(backs[,5:8]>1)==2,] ## HL84
+
+## homozygosity of 50/25/25
+f2<-no_loon[rowSums(no_loon[,1:4]==0.25)>1,]
+outcross<-f2[rowSums(f2[,1:4]==0.50)>0,]
+outcross[rowSums(outcross[,5:8]>1)>1,] ## HL77, RL52, RL90, RL100
+
+## homozygosity of 25/25/25/25
+truef2<-f2[rowSums(f2[,1:4]==0.25)==4,]
+truef2[rowSums(truef2[,5:8]>1)>0,]
+
+## checking sums
+boxplot(rowSums(no_loon[9:12]))
+names(boxplot.stats(rowSums(no_loon[9:12]))$out)
+data_final[names(boxplot.stats(rowSums(no_loon[9:12]))$out),1:4]<-c(NA,NA,NA,NA)
+
+## checking
+data_old<-read.csv("./02_tidy-data/final-ancestry-allsnps.csv", stringsAsFactors = T)
+data_old<-filter(data_old, lake %in% c("CL","FL","HL","RL"))
+data_old[order(data_old$fish),7:10]
+
+data_f<-data_final %>% mutate(lake = substr(fish,1,2)) %>% 
+  filter(lake != "LO")
+data_f[order(data_f$fish),1:4]
+
+sum(data_old[order(data_old$fish),7:10] != data_f[order(data_f$fish),1:4],na.rm=T)
+
+
+
+
+
+
+
+
+
+
+
 
 ## make sure all fish snps are in population snp data 
 fish_snps <- str_replace_all(colnames(fish), "X", "")
@@ -150,20 +308,17 @@ rowSums(data)
 data[rowSums(data)==0,]
 
 ## weight by number of SNPs per pop
-LG_weight<-nrow(popsnp)/(24-length(LG_bad))
-SL_weight<-nrow(popsnp)/(24-length(SL_bad))
-SR_weight<-nrow(popsnp)/(24-length(SR_bad))
-WK_weight<-nrow(popsnp)/(24-length(WK_bad))
-data<- data %>% mutate(LG = LG*LG_weight,
-                       SL = SL*SL_weight,
-                       SR = SR*SR_weight,
-                       WK = WK*WK_weight)
+data_raw<-data
+colnames(data_raw)<-c("LG_raw","SL_raw","SR_raw","WK_raw")
+sum(rownames(data)!=rownames(weighting))
+dim(data)==dim(weighting)
+data<-data*weighting
 
 ## fixing errors
 boxplot(rowSums(filter(data,!grepl("LO", rownames(data)))))
 boxplot.stats(rowSums(filter(data,!grepl("LO", rownames(data)))))$out
 data[names(boxplot.stats(rowSums(filter(data,!grepl("LO", rownames(data)))))$out),]
-data[!grepl("LO", rownames(data)) & rowSums(data)<70,]<-c(NA,NA,NA,NA)
+data[!grepl("LO", rownames(data)) & rowSums(data)<20,]<-c(NA,NA,NA,NA)
 summary(data)
 
 ## proportions
@@ -195,10 +350,12 @@ rowSums(data_final)
 data_final[rowSums(data_final)==0,]
 
 ## adding back the raw scores
-data_final<-cbind(data_final, data[,1:4])
+data_final<-cbind(data_final, data_raw[,1:4], fish2[,c("LG_N","SL_N","SR_N","WK_N")])
 data_final$fish<-rownames(data_final)
-data_final <- data_final[, c(9, 1:4, 5:8)]
-colnames(data_final)[6:9]<-c("LG_raw","SL_raw","SR_raw","WK_raw")
+
+## refixing errors
+data_final[!grepl("LO", rownames(data_final)) & rowSums(data[1:4])<20,]
+data_final[!grepl("LO", rownames(data_final)) & rowSums(data[1:4])<20,1:4]<-c(NA,NA,NA,NA)
 
 ## save results
 write.csv(data_final, file = "02_tidy-data/limnetic-ancestry-allsnps.csv",
@@ -385,7 +542,7 @@ rowSums(data_final)
 data_final[rowSums(data_final)==0,]
 
 ## adding back the raw scores
-data_final<-cbind(data_final, data[,1:4])
+data_final<-cbind(data_final, data_raw[,1:4], fish2[,"LG_N":"WK_N"])
 data_final$fish<-rownames(data_final)
 data_final <- data_final[, c(9, 1:4, 5:8)]
 colnames(data_final)[6:9]<-c("LG_raw","SL_raw","SR_raw","WK_raw")
