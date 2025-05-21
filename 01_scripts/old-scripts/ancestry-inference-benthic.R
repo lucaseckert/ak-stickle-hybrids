@@ -32,10 +32,18 @@ WB_freq<-popfreq[[3,2]]
 WT_freq<-popfreq[[4,2]]
 
 ## read in fish snp data
-fish1<-read_csv("./00_raw-data/02_snp-array-data/00_benthic-array/benthic-data/benthic-data-1.csv")
-fish2<-read_csv("./00_raw-data/02_snp-array-data/00_benthic-array/benthic-data/benthic-data-2.csv")
-fish3<-read_csv("./00_raw-data/02_snp-array-data/00_benthic-array/benthic-data/benthic-data-3.csv")
-fish<-bind_rows(fish1,fish2,fish3)
+fish1<-read.csv("./00_raw-data/02_snp-array-data/00_benthic-array/benthic-data/benthic-data-1.csv") %>% select(-CallRate)
+fish2<-read.csv("./00_raw-data/02_snp-array-data/00_benthic-array/benthic-data/benthic-data-2.csv") %>% select(-Call.Rate)
+fish3<-read.csv("./00_raw-data/02_snp-array-data/00_benthic-array/benthic-data/benthic-data-3.csv") %>% select(-Call.Rate)
+fish4<-read.csv("./00_raw-data/02_snp-array-data/00_benthic-array/benthic-data/benthic-data-4.csv") %>% select(-CallRate)
+fish5<-read.csv("./00_raw-data/02_snp-array-data/00_benthic-array/benthic-data/benthic-data-5.csv") %>% select(-CallRate)
+fish6<-read.csv("./00_raw-data/02_snp-array-data/00_benthic-array/benthic-data/benthic-data-6.csv") %>% select(-CallRate)
+fish7<-read.csv("./00_raw-data/02_snp-array-data/00_benthic-array/benthic-data/benthic-data-7.csv") %>% select(-CallRate)
+fish8<-read.csv("./00_raw-data/02_snp-array-data/00_benthic-array/benthic-data/benthic-data-8.csv") %>% select(-CallRate)
+fish9<-read.csv("./00_raw-data/02_snp-array-data/00_benthic-array/benthic-data/benthic-data-9.csv") %>% select(-CallRate)
+fish10<-read.csv("./00_raw-data/02_snp-array-data/00_benthic-array/benthic-data/benthic-data-10.csv") %>% select(-CallRate)
+fish11<-read.csv("./00_raw-data/02_snp-array-data/00_benthic-array/benthic-data/benthic-data-11.csv") %>% select(-CallRate)
+fish<-bind_rows(fish1,fish2,fish3,fish4,fish5,fish6,fish7,fish8,fish9,fish10,fish11)
 fish <- fish %>%
   unique()
 colnames(fish) <- str_replace_all(colnames(fish), "X", "")
@@ -46,11 +54,19 @@ fish$lake<-factor(substr(fish$SAMPLE.ID,1,2))
 lakes<-c("CC","LL","LP","LO")
 fish<-filter(fish, lake %in% lakes)
 
+## dupes
+fish<-fish %>% group_by(SAMPLE.ID) %>%
+  mutate(SAMPLE.ID = paste0(SAMPLE.ID, "_", row_number())) %>%
+  ungroup()
+
 ## filter SNPs
 fish<-select(fish, -all_of(bad_snps))
 
 ## replace NCs
 fish[fish == "NC"] <- "NN"
+fish[fish == "No Call"] <- "NN"
+fish[fish == "Invalid"] <- "NN"
+fish<-fish %>% mutate(across(everything(), ~ str_replace_all(., ":", "")))
 
 ## count NN's
 FG_snps<-filter(popsnp, pop=="FG")$SNP.ID
@@ -143,6 +159,18 @@ data_final[rowSums(data_final)==0,]
 data_final<-cbind(data_final, data_raw[,6:9], data_raw[,2:5])
 data_final$fish<-rownames(data_final)
 colnames(data_final)[9:12]<-c("FG_raw","TL_raw","WB_raw","WT_raw")
+
+write.csv(data_final, file = "./02_tidy-data/benthic-ancestry.csv",quote = F, row.names = F)
+
+
+
+
+
+
+
+
+
+
 
 ## df for checking homozygosity
 no_loon<-data_final %>% mutate(lake=factor(substr(fish,1,2))) %>% 

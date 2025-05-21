@@ -32,14 +32,24 @@ SR_freq<-popfreq[[3,2]]
 WK_freq<-popfreq[[4,2]]
 
 ## read in fish snp data
-fish1<-read_csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-1.csv")
-fish2<-read_csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-2.csv")
-fish3<-read_csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-3.csv")
-fish4<-read_csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-4.csv")
-fish5<-read_csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-5.csv")
-fish6<-read_csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-6.csv")
+fish1<-read.csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-1.csv") %>% select(-CallRate)
+fish2<-read.csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-2.csv") %>% select(-CallRate)
+fish3<-read.csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-3.csv") %>% select(-CallRate)
+fish4<-read.csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-4.csv") %>% select(-CallRate)
+fish5<-read.csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-5.csv") %>% select(-CallRate)
+fish6<-read.csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-6.csv") %>% select(-CallRate)
+fish7<-read.csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-7.csv") %>% select(-CallRate)
+fish8<-read.csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-8.csv") %>% select(-CallRate)
+fish9<-read.csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-9.csv") %>% select(-CallRate)
+fish10<-read.csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-10.csv") %>% select(-CallRate)
+fish11<-read.csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-11.csv") %>% select(-CallRate)
+fish12<-read.csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-12.csv") %>% select(-CallRate)
+fish13<-read.csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-13.csv") %>% select(-CallRate)
+fish14<-read.csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-14.csv") %>% select(-CallRate)
+fish15<-read.csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-15.csv") %>% select(-CallRate)
+fish16<-read.csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/limnetic-data-16.csv") %>% select(-CallRate)
 
-fish<-bind_rows(fish1,fish2,fish3,fish4,fish5,fish6)
+fish<-bind_rows(fish1,fish2,fish3,fish4,fish5,fish6,fish7,fish8,fish9,fish10,fish11,fish12,fish13,fish14,fish15,fish16)
 
 fish <- fish %>%
   unique()
@@ -51,11 +61,19 @@ fish$lake<-factor(substr(fish$SAMPLE.ID,1,2))
 lakes<-c("CL","FL","HL","RL","LO")
 fish<-filter(fish, lake %in% lakes)
 
+## dupes
+fish<-fish %>% group_by(SAMPLE.ID) %>%
+  mutate(SAMPLE.ID = paste0(SAMPLE.ID, "_", row_number())) %>%
+  ungroup()
+
 ## filter SNPs
 fish<-select(fish, -all_of(bad_snps))
 
 ## replace NCs
 fish[fish == "NC"] <- "NN"
+fish[fish == "No Call"] <- "NN"
+fish[fish == "Invalid"] <- "NN"
+fish<-fish %>% mutate(across(everything(), ~ str_replace_all(., ":", "")))
 
 ## count NN's
 LG_snps<-filter(popsnp, pop=="LG")$SNP.ID
@@ -148,6 +166,9 @@ data_final[rowSums(data_final)==0,]
 data_final<-cbind(data_final, data_raw[,6:9], data_raw[,2:5])
 data_final$fish<-rownames(data_final)
 colnames(data_final)[9:12]<-c("LG_raw","SL_raw","SR_raw","WK_raw")
+
+write.csv(data_final, file = "./02_tidy-data/limnetic-ancestry.csv",quote = F,row.names = F)
+
 
 ## df for checking homozygosity
 no_loon<-data_final %>% mutate(lake=factor(substr(fish,1,2))) %>% 

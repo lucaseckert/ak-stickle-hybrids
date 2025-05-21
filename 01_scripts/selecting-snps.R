@@ -1,9 +1,9 @@
-#### choosingSNPs ####
+#### SNP Selection ####
 
-# DESCRIPTION: Choosing SNPs to include on the array for inferring ancestry
-# AUTHORS: Lucas Eckert
+## DESCRIPTION: Choosing SNPs to include on the array for inferring ancestry
+## AUTHORS: Lucas Eckert
 
-#load packages
+## packages
 library(tidyverse)
 
 #importing data

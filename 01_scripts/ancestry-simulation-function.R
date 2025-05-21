@@ -414,7 +414,7 @@ anc_inf_sim_loon <- function(N, freq, gen){
   actual<-Actual_ancestry %>% pivot_longer(everything()) %>% select(name, actual=value)
   inferred<-Inferred_ancestry %>% pivot_longer(everything()) %>% select(name, inferred=value)
   comp<-data.frame(actual=actual$actual, inferred=inferred$inferred)
-  lm<-lm(actual~inferred, data = comp)
+  lm<-lm(inferred~actual, data = comp)
   sum<-summary(lm)
   r_squared<-sum$adj.r.squared
   
@@ -424,12 +424,24 @@ anc_inf_sim_loon <- function(N, freq, gen){
   missed<-sum(rowSums(missed_df))/nrow(missed_df) 
   
   ## plot
-  ggplot(comp, aes(x=inferred, y=actual))+
-    geom_point(color="grey25", alpha=0.5)+
-    geom_smooth(method="lm", color="black")+
-    xlim(0,1)+
-    ylim(0,1)+
-    theme_bw()
+  # ggplot(comp, aes(x=actual, y=inferred))+
+  #   geom_point(color="grey25", alpha=0.5)+
+  #   geom_smooth(method="lm", color="black")+
+  #   xlim(0,1)+
+  #   ylim(0,1)+
+  #   theme_bw()
+  
+  ## shared
+  shared_actual<-data.frame(mapply(pmin,Actual_ancestry[1:500,],Actual_ancestry[501:1000,])) %>% rowSums()
+  hist(shared_actual)
+  mean(shared_actual)
+  shared_inferred<-data.frame(mapply(pmin,Inferred_ancestry[1:500,],Inferred_ancestry[501:1000,])) %>% rowSums()
+ # hist(shared_inferred)
+  mean(shared_inferred)
+  
+  shared_df<-data.frame(actual=shared_actual, inferred=shared_inferred) %>% pivot_longer(cols = everything())
+  #ggplot(shared_df, aes(x=name, y=value))+
+  #  geom_violin()
   
   ## rounding
   maxGen<- gen
@@ -462,7 +474,6 @@ anc_inf_sim_loon <- function(N, freq, gen){
   print(c(wrong,dropped,r_squared,missed))
 }
 
-
 ## loon F1
 loon_F1<-replicate(100,anc_inf_sim_loon(N_all,freq_all,1))
 saveRDS(loon_F1, file = "02_tidy-data/ancestry-sims/loon_F1.RDS")
@@ -481,22 +492,18 @@ loon_F2<-replicate(100,anc_inf_sim_loon(N_all,freq_all,2))
 saveRDS(loon_F2, file = "02_tidy-data/ancestry-sims/loon_F2.RDS")
 loon_F2<-readRDS("02_tidy-data/ancestry-sims/loon_F2.RDS")
 
-loon_F2_wrong_mean<-mean(loon_F2[1,])
-loon_F2_wrong_ci <-ci(loon_F2[1,])
-loon_F2_miss_mean<-mean(loon_F2[2,])
-loon_F2_miss_ci<-ci(loon_F2[2,])
-
+loon_F2_r_mean<-mean(loon_F2[3,])
+loon_F2_miss_mean<-mean(loon_F2[4,])
 hist(loon_F2[1,])
-hist(loon_F2[2,])
+
 
 ## loon F3
 loon_F3<-replicate(100,anc_inf_sim_loon(N_all,freq_all,3))
 saveRDS(loon_F3, file = "02_tidy-data/ancestry-sims/loon_F3.RDS")
 loon_F3<-readRDS("02_tidy-data/ancestry-sims/loon_F3.RDS")
 
-loon_F3_wrong_mean<-mean(loon_F3[1,])
-loon_F3_wrong_ci <-ci(loon_F3[1,])
-loon_F3_miss_mean<-mean(loon_F3[2,])
-loon_F3_miss_ci<-ci(loon_F3[2,])
+loon_F3_r_mean<-mean(loon_F3[3,])
+hist(loon_F3[3,])
+loon_F3_miss_mean<-mean(loon_F3[4,])
 
 

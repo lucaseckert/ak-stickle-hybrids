@@ -4,11 +4,11 @@
 library(tidyverse)
 
 ## loading benthic data
-benthic_all<-read.csv("./02_tidy-data/benthic-ancestry-allsnps.csv") %>% 
+benthic_all<-read.csv("./02_tidy-data/benthic-ancestry.csv") %>% 
   mutate(lake=factor(substr(fish,1,2)))
 
 ## loading limnetic data
-limnetic_all<-read.csv("./02_tidy-data/limnetic-ancestry-allsnps.csv") %>% 
+limnetic_all<-read.csv("./02_tidy-data/limnetic-ancestry.csv") %>% 
   mutate(lake=factor(substr(fish,1,2)))
 
 ## combining data
@@ -22,7 +22,9 @@ summary(data_all)
 loonL_all<- limnetic_all %>% filter(lake == "LO")
 loonB_all<- benthic_all %>% filter(lake == "LO")
 
-loon_all<- full_join(loonB_all,loonL_all, by=c("fish","lake")) %>% 
+loon_all<- full_join(loonB_all,loonL_all, by=c("fish","lake"))
+
+loon_all<-loon_all %>% 
   mutate(FG=FG_raw*(0.125/(FG_N/(FG_N+TL_N+WB_N+WT_N+LG_N+SL_N+SR_N+WK_N))),
          TL=TL_raw*(0.125/(TL_N/(FG_N+TL_N+WB_N+WT_N+LG_N+SL_N+SR_N+WK_N))),
          WB=WB_raw*(0.125/(WB_N/(FG_N+TL_N+WB_N+WT_N+LG_N+SL_N+SR_N+WK_N))),
@@ -82,6 +84,6 @@ summary(data_all)
 data_all[rowSums(data_all[,3:10], na.rm = T)!=1,]
 
 ## writing csv
-write.csv(data_all, file = "./02_tidy-data/final-ancestry-allsnps.csv",
+write.csv(data_all, file = "./02_tidy-data/final-ancestry.csv",
           quote = F, row.names = F)
 
