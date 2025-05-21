@@ -7,7 +7,7 @@
 library(tidyverse)
 
 ## benthic snps
-benthic_snps<-read.csv("./00_raw-data/02_snp-array-data/00_benthic-array/benthic-final-snps.csv")
+benthic_snps<-read.csv("./00_raw-data/snp-array-data/benthic-array/benthic-final-snps.csv")
 
 ## get rid of bad snps
 FG_bad<-c("12")
@@ -30,7 +30,7 @@ WB_freq<-benthic_freq[[3,2]]
 WT_freq<-benthic_freq[[4,2]]
 
 ## limnetic snps 
-limnetic_snps<-read.csv("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-final-snps.csv")
+limnetic_snps<-read.csv("./00_raw-data/snp-array-data/limnetic-array/limnetic-final-snps.csv")
 
 ## get rid of bad SNPs
 LG_bad<-c("116","99","97","104")
@@ -53,7 +53,7 @@ SR_freq<-limnetic_freq[[3,2]]
 WK_freq<-limnetic_freq[[4,2]]
 
 ## benthic snp data 
-benthic_files<-list.files("./00_raw-data/02_snp-array-data/00_benthic-array/benthic-data/", full.names = T)
+benthic_files<-list.files("./00_raw-data/snp-array-data/benthic-array/benthic-data/", full.names = T)
 benthic_data<-list()
 for (i in 1:length(benthic_files)){
   benthic_data[[i]]<-read.csv(benthic_files[i]) %>% select(-any_of(c("Call.Rate","CallRate")))
@@ -64,7 +64,7 @@ benthic_data<-bind_rows(benthic_data) %>%
 colnames(benthic_data)<-str_replace_all(colnames(benthic_data), "X", "")
 
 ## limnetic snp data
-limnetic_files<-list.files("./00_raw-data/02_snp-array-data/01_limnetic-array/limnetic-data/", full.names = T)
+limnetic_files<-list.files("./00_raw-data/snp-array-data/limnetic-array/limnetic-data/", full.names = T)
 limnetic_data<-list()
 for (i in 1:length(limnetic_files)){
   limnetic_data[[i]]<-read.csv(limnetic_files[i]) %>% select(-any_of(c("Call.Rate","CallRate")))
@@ -144,7 +144,7 @@ for (i in seq_along(pops)) {
   count_col <- paste0(pop_i, "_count")
   homo_col <- paste0(pop_i, "_homo")
   
-  fish_data[[count_col]] <- apply(df, 1, function(row) {
+  fish_data[[count_col]] <- apply(fish_data, 1, function(row) {
     sum(sapply(names(snps), function(snp) {
       allele <- snps[[snp]]
       genotype <- row[[snp]]
@@ -153,7 +153,7 @@ for (i in seq_along(pops)) {
     }))
   })
   
-  fish_data[[homo_col]] <- apply(df, 1, function(row) {
+  fish_data[[homo_col]] <- apply(fish_data, 1, function(row) {
     sum(sapply(names(snps), function(snp) {
       allele <- snps[[snp]]
       genotype <- row[[snp]]
@@ -180,12 +180,79 @@ for (pop in pops) {
   fish_data[[prop_col]] <- ifelse(row_total == 0, 0, fish_data[[score_col]] / row_total)
 }
 
+## checking dupes in raw data
+dupes<-fish_data[str_detect(fish_data$sample,"_2"),]
+dupes<-dupes%>% mutate(clean_id=substr(sample,1,8))
+dupes_data<-fish_data[str_detect(fish_data$sample, str_c(dupes$clean_id, collapse = "|")), ] %>% 
+  mutate(clean_id=substr(sample,1,8))
+genotype_cols<-colnames(dupes_data)[2:160]
+genotype_cols <- colnames(dupes_data)[2:193]  # adjust to your genotype columns
+
+diffs<-dupes_data %>%
+  group_by(clean_id) %>%
+  summarise(
+    across(all_of(genotype_cols), ~ {
+      val1 <- .[1]
+      val2 <- .[2]
+      
+      if (is.na(val1) && is.na(val2)) {
+        "same"
+      } else if (is.na(val1) || is.na(val2)) {
+        "na_vs_value"
+      } else if (val1 == val2) {
+        "same"
+      } else {
+        # Compare character by character
+        alleles1 <- strsplit(val1, "")[[1]]
+        alleles2 <- strsplit(val2, "")[[1]]
+        diff_count <- sum(alleles1 != alleles2)
+        if (diff_count == 1) {
+          "one_allele_diff"
+        } else if (diff_count == 2) {
+          "both_alleles_diff"
+        } else {
+          "other"  # Should not happen, safety fallback
+        }
+      }
+    }), .groups = "drop") %>%
+  rowwise() %>%
+  mutate(
+    na_vs_value = sum(c_across(all_of(genotype_cols)) == "na_vs_value"),
+    one_allele_diff = sum(c_across(all_of(genotype_cols)) == "one_allele_diff"),
+    both_alleles_diff = sum(c_across(all_of(genotype_cols)) == "both_alleles_diff")) %>%
+  select(clean_id, na_vs_value, one_allele_diff, both_alleles_diff)
+
+## mean errors
+mean_valid<-sum(!is.na(dupes_data[genotype_cols]))/nrow(dupes_data)
+nocall_diffs<-mean(diffs$na_vs_value)
+one_diff<-mean(diffs$one_allele_diff)
+two_diff<-mean(diffs$both_alleles_diff)
+error_rate<-(nocall_diffs+one_diff+two_diff)/mean_valid
+
 ## paring down cols
 data<-fish_data %>% mutate(lake=factor(lake),year=factor(year)) %>% 
   select(fish_id=sample,lake,year,FG_count:WK_prop)
 
-## function for rounding while preserving sum
-sum.round <- function(x, step = 0.25) {
+## functione for rounding while preserving sum
+round_50<-function(x, step = 0.5) {
+  x <- as.numeric(x)
+  up <- 1 / step
+  x_scaled <- x * up
+  y <- floor(x_scaled)
+  indices <- tail(order(x_scaled - y), round(sum(x_scaled)) - sum(y))
+  y[indices] <- y[indices] + 1
+  y / up
+}
+round_25<-function(x, step = 0.25) {
+  x <- as.numeric(x)
+  up <- 1 / step
+  x_scaled <- x * up
+  y <- floor(x_scaled)
+  indices <- tail(order(x_scaled - y), round(sum(x_scaled)) - sum(y))
+  y[indices] <- y[indices] + 1
+  y / up
+}
+round_125<-function(x, step = 0.125) {
   x <- as.numeric(x)
   up <- 1 / step
   x_scaled <- x * up
@@ -195,9 +262,9 @@ sum.round <- function(x, step = 0.25) {
   y / up
 }
 
-## rounding everything to nearest 0.25
+## rounding everything but LO22 to nearest 0.25
 prop_cols <- paste0(pops, "_prop")
-rounded_matrix<-t(apply(data[prop_cols], 1, function(x) sum.round(x, step = 0.25)))
+rounded_matrix<-t(apply(data[prop_cols], 1, function(x) round_25(x, step = 0.25)))
 round_cols<-paste0(pops, "_round")
 data[round_cols]<-rounded_matrix
 
@@ -226,8 +293,7 @@ dupes_check<-dupes_data %>%
   mutate(clean_id = substr(fish_id, 1, 8)) %>%
   group_by(clean_id) %>%
   mutate(rounds_match = all(apply(across(all_of(round_cols)), 2, function(x) length(unique(x)) == 1)[round_cols])) %>%
-  ungroup()
-## maximum deviance is 3 bases
+  ungroup() ## maximum deviance is 3 bases
 
 ## checking homozygosity for pure types
 homo_cols<-paste0(pops,"_homo")
@@ -253,4 +319,3 @@ triples[rowSums(triples[homo_cols]>2)>1,] ## a few oddities but no clear fixes
 ## quads
 quads<-f2[rowSums(f2[round_cols]==0.25)==4,]
 quads[rowSums(quads[homo_cols]>1)>0,] ## all good
-
