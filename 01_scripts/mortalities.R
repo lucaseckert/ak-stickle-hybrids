@@ -7,28 +7,24 @@
 library(tidyverse)
 
 ## data
+ancestry_data<-read.csv("./02_tidy-data/final-ancestry.csv")
 data19<-filter(ancestry_data,year=="19")
+
+## for factors
+sources<-c("SR","WK","LG","SL","WB","FG","WT","TL")
+lakes<-c("CL","FL","HL","RL","CC","LL","LP","LO")
+source_cols<-c("#08519c","#3182bd","#6baed6","#bdd7e7",
+               "#fdbe85","#fd8d3c","#e6550d","#a63603")
+source_cols_alt<-c("#08519c","#3182bd","#6baed6","#bdd7e7",
+                   "#bae4b3","#74c476","#31a354","#006d2c")
 
 ## mortalities
 mortalities<-data19 %>% rowwise() %>% mutate(source = str_remove(score_cols[which.max(c_across(all_of(score_cols)))], "_score")) %>%
   ungroup() %>% select(fish_id,lake,source) %>% mutate(fish_id=substr(fish_id,1,8)) %>% unique() %>% 
   group_by(lake,source) %>% summarise(fish=n()) %>% 
-  mutate(source = factor(source, levels=c("LG","SL","SR","WK","FG","TL","WB","WT")),
-         lake = factor(lake, levels = c("CL","FL","HL","RL","CC","LL","LP","LO")))
+  mutate(source = factor(source, levels=sources),
+         lake = factor(lake, levels = lakes))
 mortalities$fish[is.na(mortalities$fish)]<-0
-
-## plotting 
-ggplot(mortalities, aes(x=lake,y=fish,fill=source))+
-  geom_bar(stat = "identity")+
-  theme_bw()+
-  scale_fill_manual(values = c("#eff3ff","#bdd7e7","#6baed6","#2171b5",
-                               "#feedde","#fdbe85","#fd8d3c","#d94701"))+
-  labs(x="Lake",y="Dead",fill="Source")+
-  theme(panel.grid.minor = element_blank(),
-        axis.title = element_text(size = 22),
-        axis.text = element_text(size=18),
-        legend.text = element_text(size=18),
-        legend.title = element_text(size = 22))
 
 ## stocking data
 stocking<-read.csv("./02_tidy-data/other-data/stocking.csv") %>% pivot_longer(cols = FG:WK) %>% 
@@ -42,16 +38,40 @@ mort_df<-mort_df %>% mutate(mort_rate=dead/stocked)
 mort_means<-mort_df %>% group_by(source) %>% summarize(dead=sum(dead),stocked=sum(stocked)) %>% 
   mutate(overall_rate=dead/stocked)
 mort_df<-left_join(mort_df,select(mort_means,source,overall_rate)) %>% 
-  mutate(source = factor(source, levels=c("LG","SL","SR","WK","FG","TL","WB","WT")),
-         lake = factor(lake, levels = c("CL","FL","HL","RL","CC","LL","LP","LO")))
+  mutate(source = factor(source, levels=sources),
+         lake = factor(lake, levels = lakes))
+
+## plotting 
+stocked_labels <- mort_df %>%
+  group_by(lake) %>%
+  summarise(stocked = sum(stocked))
+dead_totals <- mort_df %>%
+  group_by(lake) %>%
+  summarise(total_dead = sum(dead)) %>%
+  left_join(stocked_labels, by = "lake")
+
+ggplot(mort_df, aes(x=lake,y=dead,fill=source))+
+  geom_bar(stat = "identity")+
+  geom_text(data = dead_totals,
+            aes(x = lake, y = total_dead + 5, label = paste0(stocked," total")),  # +5 for spacing
+            inherit.aes = FALSE,
+            size = 6) +
+  theme_bw()+
+  scale_fill_manual(values = source_cols_alt)+
+  labs(x="Lake",y="Dead",fill="Source")+
+  theme(panel.grid.minor = element_blank(),
+        axis.title = element_text(size = 22),
+        axis.text = element_text(size=18),
+        legend.text = element_text(size=18),
+        legend.title = element_text(size = 22),
+        legend.position = "top")
 
 ## plotting
 mean_rate<-sum(mort_df$dead)/sum(mort_df$stocked)
 ggplot(mort_df)+
   geom_hline(yintercept = mean_rate,color="grey",linetype="dashed", linewidth=1)+
-  geom_point(aes(x=source,y=mort_rate,size=dead,fill=source),shape=21, color="grey")+
-  scale_fill_manual(values = c("#eff3ff","#bdd7e7","#6baed6","#2171b5",
-                               "#feedde","#fdbe85","#fd8d3c","#d94701"))+
+  geom_point(aes(x=source,y=mort_rate,size=dead,fill=source),shape=21)+
+  scale_fill_manual(values = source_cols_alt)+
   scale_size_continuous(range = c(2,10))+
   geom_point(aes(x=source,y=overall_rate),color="black",size=8,shape=23,fill="grey")+
   labs(x="Source",y="Mortality Rate")+
@@ -60,12 +80,6 @@ ggplot(mort_df)+
         legend.position = "none",
         axis.title = element_text(size = 22),
         axis.text = element_text(size=18))
-
-ggplot(mort_df, aes(x=stocked,y=mort_rate,color=source))+
-  geom_point(size=5)+
-  geom_smooth(method="lm",se=F)+
-  scale_color_manual(values = c("#eff3ff","#bdd7e7","#6baed6","#2171b5",
-                                "#feedde","#fdbe85","#fd8d3c","#d94701"))
 
 ## transplant schedule
 transplant<-read.csv("./02_tidy-data/other-data/transplants.csv") %>% 

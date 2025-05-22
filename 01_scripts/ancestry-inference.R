@@ -58,8 +58,14 @@ benthic_data<-list()
 for (i in 1:length(benthic_files)){
   benthic_data[[i]]<-read.csv(benthic_files[i]) %>% select(-any_of(c("Call.Rate","CallRate")))
 }
-benthic_data<-bind_rows(benthic_data) %>% 
-  mutate(lake=factor(substr(sample,1,2))) %>% 
+benthic_data<-bind_rows(benthic_data)
+
+## fixing loon 22 
+LO22B<-filter(benthic_data,substr(sample,1,1)=="T") %>%
+  mutate(sample=paste0("LO22",sample))
+
+## combining
+benthic_data<-bind_rows(benthic_data,LO22B) %>% mutate(lake=factor(substr(sample,1,2))) %>% 
   filter(lake %in% c("CC","CL","FL","HL","LL","LO","LP","RL","GL"))
 colnames(benthic_data)<-str_replace_all(colnames(benthic_data), "X", "")
 
@@ -69,8 +75,14 @@ limnetic_data<-list()
 for (i in 1:length(limnetic_files)){
   limnetic_data[[i]]<-read.csv(limnetic_files[i]) %>% select(-any_of(c("Call.Rate","CallRate")))
 }
-limnetic_data<-bind_rows(limnetic_data) %>% 
-  mutate(lake=factor(substr(sample,1,2))) %>% 
+limnetic_data<-bind_rows(limnetic_data)
+
+## fixing loon 22 
+LO22L<-filter(limnetic_data,substr(sample,1,1)=="T") %>%
+  mutate(sample=paste0("LO22",sample))
+
+## combining
+limnetic_data<-bind_rows(limnetic_data,LO22L) %>% mutate(lake=factor(substr(sample,1,2))) %>% 
   filter(lake %in% c("CC","CL","FL","HL","LL","LO","LP","RL","GL"))
 colnames(limnetic_data)<-str_replace_all(colnames(limnetic_data), "X", "")
 
@@ -186,7 +198,6 @@ dupes<-dupes%>% mutate(clean_id=substr(sample,1,8))
 dupes_data<-fish_data[str_detect(fish_data$sample, str_c(dupes$clean_id, collapse = "|")), ] %>% 
   mutate(clean_id=substr(sample,1,8))
 genotype_cols<-colnames(dupes_data)[2:160]
-genotype_cols <- colnames(dupes_data)[2:193]  # adjust to your genotype columns
 
 diffs<-dupes_data %>%
   group_by(clean_id) %>%
@@ -234,25 +245,7 @@ data<-fish_data %>% mutate(lake=factor(lake),year=factor(year)) %>%
   select(fish_id=sample,lake,year,FG_count:WK_prop)
 
 ## functione for rounding while preserving sum
-round_50<-function(x, step = 0.5) {
-  x <- as.numeric(x)
-  up <- 1 / step
-  x_scaled <- x * up
-  y <- floor(x_scaled)
-  indices <- tail(order(x_scaled - y), round(sum(x_scaled)) - sum(y))
-  y[indices] <- y[indices] + 1
-  y / up
-}
-round_25<-function(x, step = 0.25) {
-  x <- as.numeric(x)
-  up <- 1 / step
-  x_scaled <- x * up
-  y <- floor(x_scaled)
-  indices <- tail(order(x_scaled - y), round(sum(x_scaled)) - sum(y))
-  y[indices] <- y[indices] + 1
-  y / up
-}
-round_125<-function(x, step = 0.125) {
+round_sum<-function(x, step) {
   x <- as.numeric(x)
   up <- 1 / step
   x_scaled <- x * up
@@ -264,16 +257,9 @@ round_125<-function(x, step = 0.125) {
 
 ## rounding everything but LO22 to nearest 0.25
 prop_cols <- paste0(pops, "_prop")
-rounded_matrix<-t(apply(data[prop_cols], 1, function(x) round_25(x, step = 0.25)))
+rounded_matrix<-t(apply(data[prop_cols], 1, function(x) round_sum(x, step = 0.5)))
 round_cols<-paste0(pops, "_round")
 data[round_cols]<-rounded_matrix
-
-## checking overall sums
-count_cols<-paste0(pops,"_count")
-data<-data %>% mutate(count_sum = rowSums(across(all_of(count_cols)), na.rm=T),
-                      score_sum = rowSums(across(all_of(score_cols)), na.rm=T))
-low_sums<-filter(data,score_sum<50) ## a few sus ones here
-high_sums<-filter(data,score_sum>400) ## these actually all look legit
 
 ## checking 2019
 data19<-filter(data,year=="19")
@@ -285,15 +271,45 @@ data20<-filter(data,year=="20")
 weirdos20<-data20[rowSums(data20[round_cols]==0.25)+rowSums(data20[round_cols]==0.75)>0,]
 ## all should be 50-50 according to homozygosity - but HL45 is a bit weird still
 
+## re-rounding
+data_f0<-filter(data,year=="19"|(year=="22" & lake=="GL"))
+rounded_matrix<-t(apply(data_f0[prop_cols], 1, function(x) round_sum(x, step = 1)))
+data_f0[round_cols]<-rounded_matrix
+
+data_f1<-filter(data,year=="20")
+rounded_matrix<-t(apply(data_f1[prop_cols], 1, function(x) round_sum(x, step = 0.5)))
+data_f1[round_cols]<-rounded_matrix
+
+data_f2<-filter(data,year=="21")
+rounded_matrix<-t(apply(data_f2[prop_cols], 1, function(x) round_sum(x, step = 0.25)))
+data_f2[round_cols]<-rounded_matrix
+
+data_f3<-filter(data,year=="22"&lake=="LO")
+rounded_matrix<-t(apply(data_f3[prop_cols], 1, function(x) round_sum(x, step = 0.125)))
+data_f3[round_cols]<-rounded_matrix
+
+data<-bind_rows(data_f0,data_f1,data_f2,data_f3) %>% 
+  mutate(fish_id_ext=fish_id) %>% 
+  mutate(fish_id = word(fish_id_ext, 1, sep = "_"))
+
+## checking overall sums
+count_cols<-paste0(pops,"_count")
+data<-data %>% mutate(count_sum = rowSums(across(all_of(count_cols)), na.rm=T),
+                      score_sum = rowSums(across(all_of(score_cols)), na.rm=T))
+low_sums<-filter(data,score_sum<50) ## a few sus ones here
+high_sums<-filter(data,score_sum>400) ## these actually all look legit
+
 ## checking duplicates
-dupes<-data[str_detect(data$fish_id,"_2"),]
-dupes<-dupes %>% mutate(clean_id=substr(fish_id,1,8))
-dupes_data<-data[str_detect(data$fish_id, str_c(dupes$clean_id, collapse = "|")), ]
+dupes<-data[str_detect(data$fish_id_ext,"_2"),]
+dupes_data<-data[str_detect(data$fish_id_ext, str_c(dupes$fish_id, collapse = "|")), ]
 dupes_check<-dupes_data %>%
-  mutate(clean_id = substr(fish_id, 1, 8)) %>%
-  group_by(clean_id) %>%
+  group_by(fish_id) %>%
   mutate(rounds_match = all(apply(across(all_of(round_cols)), 2, function(x) length(unique(x)) == 1)[round_cols])) %>%
   ungroup() ## maximum deviance is 3 bases
+
+## getting rid of dupes
+data<-data[str_detect(data$fish_id_ext,"_1"),] %>% 
+  select(-fish_id_ext)
 
 ## checking homozygosity for pure types
 homo_cols<-paste0(pops,"_homo")
@@ -319,3 +335,11 @@ triples[rowSums(triples[homo_cols]>2)>1,] ## a few oddities but no clear fixes
 ## quads
 quads<-f2[rowSums(f2[round_cols]==0.25)==4,]
 quads[rowSums(quads[homo_cols]>1)>0,] ## all good
+
+## saving
+write.csv(data,file = "./02_tidy-data/final-ancestry.csv",row.names = F,quote = F)
+
+
+
+
+
