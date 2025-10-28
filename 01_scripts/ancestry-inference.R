@@ -56,7 +56,7 @@ WK_freq<-limnetic_freq[[4,2]]
 benthic_files<-list.files("./00_raw-data/snp-array-data/benthic-array/benthic-data/", full.names = T)
 benthic_data<-list()
 for (i in 1:length(benthic_files)){
-  benthic_data[[i]]<-read.csv(benthic_files[i]) %>% select(-any_of(c("Call.Rate","CallRate")))
+  benthic_data[[i]]<-read.csv(benthic_files[i]) %>% select(-any_of(c("Call.Rate","CallRate","Call Rate")))
 }
 benthic_data<-bind_rows(benthic_data)
 
@@ -244,7 +244,7 @@ error_rate<-(nocall_diffs+one_diff+two_diff)/mean_valid
 data<-fish_data %>% mutate(lake=factor(lake),year=factor(year)) %>% 
   select(fish_id=sample,lake,year,FG_count:WK_prop)
 
-## functione for rounding while preserving sum
+## function for rounding while preserving sum
 round_sum<-function(x, step) {
   x <- as.numeric(x)
   up <- 1 / step
@@ -280,7 +280,7 @@ data_f1<-filter(data,year=="20")
 rounded_matrix<-t(apply(data_f1[prop_cols], 1, function(x) round_sum(x, step = 0.5)))
 data_f1[round_cols]<-rounded_matrix
 
-data_f2<-filter(data,year=="21")
+data_f2<-filter(data,year=="21" | (year=="24" & lake=="GL"))
 rounded_matrix<-t(apply(data_f2[prop_cols], 1, function(x) round_sum(x, step = 0.25)))
 data_f2[round_cols]<-rounded_matrix
 
@@ -339,7 +339,30 @@ quads[rowSums(quads[homo_cols]>1)>0,] ## all good
 ## saving
 write.csv(data,file = "./02_tidy-data/final-ancestry.csv",row.names = F,quote = F)
 
+## g lake
+g_lake<-data %>% filter(year=="24") %>% select(-ends_with("_count"), -ends_with("_homo"), -ends_with("_score"))
+summary(g_lake)
 
+
+colSums(select(g_lake, all_of(round_cols)))
+filter(g_lake, if_any()==1)
+
+view(g_lake)
+
+write.csv(g_lake,file = "./02_tidy-data/g-ancestry.csv",row.names = F,quote = F)
+
+
+loon21<-filter(data, lake=="LO",year=="21")
+colSums(select(loon21, all_of(round_cols)))
+pures<-select(loon21, round_cols)
+colSums(pures==1)
+
+
+## pures
+## 3 WT
+## 1 SL
+## 1 SR
+##
 
 
 
