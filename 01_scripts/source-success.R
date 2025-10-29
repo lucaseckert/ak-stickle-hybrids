@@ -124,10 +124,16 @@ deltas<-left_join(stocks,lethal) %>%
          delta3=(prop_3-prop_actual_stocked)) %>% 
   select(-delta_prop) %>% 
   pivot_longer(cols = starts_with("delta"), names_to = "time", values_to = "delta") %>% 
-  mutate(time=as.numeric(substr(time,6,6)))
+  mutate(time=as.numeric(substr(time,6,6))) %>% 
+  mutate(delta_scaled=case_when(
+    lake=="LO" ~ delta*(8/4),
+    lake=="GL" ~ delta*(7/4),
+    TRUE ~ delta
+  ))
 
+## this one maybe
 deltas$lake<-factor(deltas$lake, levels = c(benthic_lakes,both_lakes,limnetic_lakes))
-ggplot(filter(deltas, !is.na(delta)), aes(x=time,y=delta,color=source))+
+ggplot(filter(deltas, !is.na(delta)), aes(x=time,y=delta_scaled,color=source))+
   geom_hline(yintercept = 0, linetype="dashed", color="grey", linewidth=1)+
   geom_line(linewidth=1.5)+
   geom_point(size=3)+
@@ -136,16 +142,17 @@ ggplot(filter(deltas, !is.na(delta)), aes(x=time,y=delta,color=source))+
     labels = c("0", "1", "2","3"))+
   scale_color_manual(values=source_cols_alt)+
   theme_bw()+
-  labs(x="Year", y="Delta Proportion", color="Source")+
-  facet_wrap(~lake, nrow=2)+
+  labs(x="Year", y="Scaled Change in Frequency", color="Source\nPopulation")+
+  facet_wrap(~lake, nrow=2, dir="lb")+
   theme(panel.grid.minor = element_blank(),
         legend.position = "inside",
-        legend.position.inside = c(0.9,0.25),
-        axis.title = element_text(size = 18),
-        axis.text = element_text(size=11),
+        legend.position.inside = c(0.9,0.8),
+        axis.title = element_text(size = 16),
+        axis.text = element_text(size=14),
         legend.text = element_text(size=14),
-        legend.title = element_text(size = 18),
-        strip.text = element_text(size=14))
+        legend.title = element_text(size = 16, hjust=0.5, face="bold"),
+        strip.text = element_text(size=16, face="bold"),
+        strip.background = element_rect(fill = "grey95"))
 
 ggsave(filename = "03_figures/delta-prop-fig.tiff",
        device = "tiff",
