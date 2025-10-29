@@ -37,12 +37,34 @@ mort_df<-mortalities %>% rename(dead=fish) %>% full_join(stocking) %>% filter(!i
 mort_df$dead[is.na(mort_df$dead)]<-0
 mort_df<-mort_df %>% mutate(mort_rate=dead/stocked,
                             actual_stocked=stocked-dead)
+
+## stocking
 stock_df<-mort_df %>%
   select(lake,source,actual_stocked) %>% 
   pivot_wider(names_from = source, values_from = actual_stocked) %>% 
   mutate(total = rowSums(across(where(is.numeric)), na.rm = TRUE))
+stock_df[is.na(stock_df)]<-0
 
+## adding g
+g_stocks <- data.frame(
+  lake = "GL",
+  TL = 500,
+  WB = 500,
+  LG = 0,
+  SL = 500,
+  SR = 500,
+  WK = 495,
+  FG = 500,
+  WT = 500,
+  total = 3495)
 
+stock_df <- stock_df %>% bind_rows(g_stocks)
+
+## saving
+write.csv(stock_df, file = "02_tidy-data/other-data/actual-stocks.csv",
+          row.names = F, quote = F)
+
+## means
 mort_means<-mort_df %>% group_by(source) %>% summarize(dead=sum(dead),stocked=sum(stocked)) %>% 
   mutate(overall_rate=dead/stocked)
 mort_df<-left_join(mort_df,select(mort_means,source,overall_rate)) %>% 

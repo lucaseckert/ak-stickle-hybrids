@@ -231,7 +231,7 @@ deltas2<-left_join(stocks,lethal) %>%
     lake=="LO" ~ initial_prop*2,
     lake=="GL" ~ initial_prop*(7/4),
     TRUE ~ initial_prop)) %>% 
-  select(lake, source, time, delta_norm, initial_prop_norm)
+  select(lake, source, time, delta, delta_norm, initial_prop_norm)
 
 write.csv(deltas2, file="02_tidy-data/success-data.csv",
           quote = F, row.names = F)

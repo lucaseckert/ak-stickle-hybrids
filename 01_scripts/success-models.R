@@ -11,6 +11,7 @@ library(effectsize)
 library(emmeans)
 library(purrr)
 library(cowplot)
+library(flextable)
 
 ## importing data
 data<-left_join(
@@ -47,7 +48,10 @@ model_summary_df <- map_df(
       error = function(e) {
         message("Skipping ", mname, ": ", e$message)
         return(NULL)
-      })if (is.null(std_df)) return(NULL)
+      }
+    )
+    
+    if (is.null(std_df)) return(NULL)
     
     ## normalize column names
     std_df <- std_df %>%
@@ -62,7 +66,8 @@ model_summary_df <- map_df(
       rename(
         Std_Coefficient = all_of(coef_col),
         CI_low = all_of(ci_low_col),
-        CI_high = all_of(ci_high_col))
+        CI_high = all_of(ci_high_col)
+      )
     
     ## extract p-values
     coef_df <- as.data.frame(summary(model)$coefficients)
@@ -77,8 +82,11 @@ model_summary_df <- map_df(
         by = "Parameter"
       ) %>%
       mutate(model_name = mname)
+    
     merged
-  })
+  }
+)
+
 
 ## cleaning up df
 model_summary_full<-model_summary_df %>%
@@ -92,6 +100,21 @@ model_summary_full<-model_summary_df %>%
 model_summary<-model_summary_full %>% 
   filter(parameter %in% c("dist","initial_prop_norm"))
 view(model_summary)
+
+## export
+model_summary %>% mutate(across(where(is.numeric), ~ round(., 4))) %>% 
+  select(-estimate) %>% 
+  pivot_wider(names_from = parameter, values_from = c(estimate_std, ci_high, ci_low, p_value)) %>% 
+  mutate(b_env=paste0(estimate_std_dist," (",ci_low_dist," \u2013 ",ci_high_dist,")"),
+         b_freq=paste0(estimate_std_initial_prop_norm," (",ci_low_initial_prop_norm," \u2013 ",ci_high_initial_prop_norm,")")) %>% 
+  select(time=timespan,
+         env=env_dist,
+         b_env,
+         p_env=p_value_dist,
+         b_freq,
+         p_freq=p_value_initial_prop_norm) %>%
+  flextable() %>% 
+  save_as_docx(path="03_figures/tables/model-table.docx")
 
 ## source summary
 emmeans_summary_df <- map_df(
@@ -122,6 +145,11 @@ source_summary<-emmeans_summary_df %>%
   select(model_name, timespan, env_dist, source_level, estimate, se, df, ci_lower, ci_upper)
 view(source_summary)
 
+## export
+ft <- flextable(your_df)
+ft <- autofit(ft)
+ft
+
 ## net means
 source_means_net<-source_summary %>% filter(timespan=="net") %>% 
   group_by(source_level) %>% 
@@ -143,11 +171,16 @@ source_effects <- map_df(names(models), function(mname) {
   source_row
 })
 
-source_order<-arrange(source_means, mean_effect_net)$source_level
+row.names(source_effects)<-NULL
+source_effects %>% 
+  mutate(across(where(is.numeric), ~ round(., 4))) %>% 
+  flextable() %>% 
+  save_as_docx(path="03_figures/tables/source-effects-table.docx")
 
+
+source_order<-arrange(source_means, mean_effect_net)$source_level
 source_summary <- source_summary %>%
   mutate(source_level = factor(source_level, levels = source_order))
-
 source_means <- source_means %>%
   mutate(source_level = factor(source_level, levels = source_order))
 
