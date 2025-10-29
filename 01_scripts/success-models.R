@@ -145,11 +145,6 @@ source_summary<-emmeans_summary_df %>%
   select(model_name, timespan, env_dist, source_level, estimate, se, df, ci_lower, ci_upper)
 view(source_summary)
 
-## export
-ft <- flextable(your_df)
-ft <- autofit(ft)
-ft
-
 ## net means
 source_means_net<-source_summary %>% filter(timespan=="net") %>% 
   group_by(source_level) %>% 
@@ -158,6 +153,10 @@ source_means<-source_summary %>% filter(timespan=="1") %>%
   group_by(source_level) %>% 
   summarize(mean_effect_1=mean(estimate)) %>% 
   left_join(source_means_net)
+
+## saving
+write.csv(source_means, file="02_tidy-data/source-effect-means.csv",
+          quote = F, row.names = F)
 
 ## source p values
 source_effects <- map_df(names(models), function(mname) {

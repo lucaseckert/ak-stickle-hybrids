@@ -71,6 +71,10 @@ mort_df<-left_join(mort_df,select(mort_means,source,overall_rate)) %>%
   mutate(source = factor(source, levels=sources),
          lake = factor(lake, levels = lakes))
 
+## saving
+write.csv(mort_df, file = "02_tidy-data/other-data/mortality-rates.csv",
+          quote = F, row.names = F)
+
 ## plotting 
 stocked_labels <- mort_df %>%
   group_by(lake) %>%
