@@ -1,4 +1,4 @@
-#### Ancestry Inference ####
+#### ANCESTRY INFERENCE ####
 
 ## Description: Final script for inferring source ancestry from SNP genotyping data
 ## Author: Lucas Eckert (lucas.eckert@mail.mcgill.ca)
@@ -296,7 +296,7 @@ data<-bind_rows(data_f0,data_f1,data_f2,data_f3) %>%
 count_cols<-paste0(pops,"_count")
 data<-data %>% mutate(count_sum = rowSums(across(all_of(count_cols)), na.rm=T),
                       score_sum = rowSums(across(all_of(score_cols)), na.rm=T))
-low_sums<-filter(data,score_sum<50) ## a few sus ones here
+low_sums<-filter(data,score_sum<50) ## a few sus ones maybe
 high_sums<-filter(data,score_sum>400) ## these actually all look legit
 
 ## checking duplicates
@@ -315,7 +315,7 @@ data<-data[str_detect(data$fish_id_ext,"_1"),] %>%
 homo_cols<-paste0(pops,"_homo")
 pures<-filter(data,year %in% c("20","21"))
 pures<-pures[rowSums(pures[round_cols]==1)>0,]
-pures<-pures[rowSums(pures[homo_cols]>1)==0,] ## LL21L051 and LO21L011 look bad
+pures<-pures[rowSums(pures[homo_cols]>1)==0,] ## LL21L051 and LO21L011 look odd
 
 ## 50/50s
 fifties<-data[rowSums(data[round_cols]==0.5)==2,]
@@ -341,28 +341,5 @@ write.csv(data,file = "./02_tidy-data/final-ancestry.csv",row.names = F,quote = 
 
 ## g lake
 g_lake<-data %>% filter(year=="24") %>% select(-ends_with("_count"), -ends_with("_homo"), -ends_with("_score"))
-summary(g_lake)
-
-
-colSums(select(g_lake, all_of(round_cols)))
-filter(g_lake, if_any()==1)
-
-view(g_lake)
-
 write.csv(g_lake,file = "./02_tidy-data/g-ancestry.csv",row.names = F,quote = F)
-
-
-loon21<-filter(data, lake=="LO",year=="21")
-colSums(select(loon21, all_of(round_cols)))
-pures<-select(loon21, round_cols)
-colSums(pures==1)
-
-
-## pures
-## 3 WT
-## 1 SL
-## 1 SR
-##
-
-
 

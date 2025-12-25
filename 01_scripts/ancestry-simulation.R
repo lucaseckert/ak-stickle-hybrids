@@ -1,5 +1,8 @@
 #### ANCESTRY SIMULATIONS #### 
 
+## Description: Simulations to estimate the accuracy of ancestry inference from the chosen SNPs
+## Author: Lucas Eckert (lucas.eckert@mail.mcgill.ca)
+
 ## packages
 library(tidyverse)
 
@@ -270,8 +273,6 @@ lim_F2_best_wrong_mean<-mean(lim_F2_best[1,])
 lim_F2_best_wrong_ci <-ci(lim_F2_best[1,])
 lim_F2_best_miss_mean<-mean(lim_F2_best[2,])
 lim_F2_best_miss_ci<-ci(lim_F2_best[2,])
-
-## without rounding??
 
 #### LOON ####
 
