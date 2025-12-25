@@ -104,10 +104,10 @@ ggplot(mort_df, aes(x=lake,y=dead,fill=source))+
 mean_rate<-sum(mort_df$dead)/sum(mort_df$stocked)
 ggplot(mort_df)+
   geom_hline(yintercept = mean_rate,color="grey",linetype="dashed", linewidth=1)+
-  geom_point(aes(x=source,y=mort_rate,size=dead,fill=source),shape=21)+
+  geom_point(aes(x=source,y=mort_rate,size=dead,fill=source),shape=21, alpha=0.75)+
   scale_fill_manual(values = source_cols_alt)+
   scale_size_continuous(range = c(1.5,8))+
-  geom_point(aes(x=source,y=overall_rate),color="black",size=5,shape=23,fill="grey")+
+  geom_point(aes(x=source,y=overall_rate),color="black",size=5,shape=3,stroke=1)+
   labs(x="",y="Mortality Rate")+
   theme_bw()+
   theme(panel.grid.minor = element_blank(),
