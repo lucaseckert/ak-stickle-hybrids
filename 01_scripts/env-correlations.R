@@ -20,6 +20,18 @@ data<-read.csv("02_tidy-data/other-data/morph-ld.csv") %>%
 ## explore
 ggpairs(select(data,ld,tp,chla,sp.cond,ph,calc,litt.prop,zoo,invert,invert_prop))
 
+## ggplot the correlation bewtween litt.prop and calc
+ggplot(data, aes(x=litt.prop, y=calc))+
+  geom_point(aes(fill=source), shape=21, size=5)+
+  scale_fill_manual(values=source_cols_alt)+
+  labs(x="Relative Littoral Area", y="Calcium Concentration")+
+  theme_bw()+
+  theme(panel.grid.minor = element_blank(),
+        legend.position = "none",
+        axis.title = element_text(size = 20),
+        axis.text.x = element_text(size=18),
+        axis.text.y = element_text(size=14))
+
 ## rla
 lm_rla<-lm(ld~litt.prop, data = data)
 rla_anno<-sprintf("adj. r² = %.3f\np = %.3g", summary(lm_rla)$adj.r.squared, summary(lm_rla)$coefficients[2,4])
@@ -122,4 +134,37 @@ ggsave(filename = "03_figures/env-pca.tiff",
        width = 1200, height=600, units = "px",
        dpi=300, scale=2.5)
 
+## new data
+
+## data
+data<-read.csv("02_tidy-data/other-data/morph-ld.csv") %>% 
+  left_join(rename(read.csv("02_tidy-data/env-data.csv"),source=lake)) %>% 
+  mutate(source=factor(source, levels=sources))
+
+## forward selection?
+null_model<-lm(ld~1, data = data)
+full_formula <-ld~rla+calc+max_depth+temp+do+conductivity+ph+secchi_depth+tp+tn+doc+chla+macro_total_pre+zoo_total_pre+macro_total_post+zoo_total_post
+forward_fit <- MASS::stepAIC(
+  object = null_model,
+  scope = list(upper = full_formula, lower = ~ 1),
+  direction = "forward",
+  trace = TRUE
+)
+
+scale_data<-data %>% mutate(across(is.numeric, scale))
+
+global_1<-lm(ld~rla+calc+max_depth+temp+do+conductivity+ph+secchi_depth+tp+tn+doc+chla+macro_total_pre+zoo_total_pre+macro_total_post+zoo_total_post,
+             data = scale_data,
+             na.action = na.fail)
+
+dredge_1<-MuMIn::dredge(global_1, m.lim=c(2,4))
+
+d_subset<-filter(dredge_1, !is.na(calc), !is.na(rla))
+d1 <- d_subset[order(d_subset$delta), ]
+
+first_non_na <- sapply(d1, function(col) {
+  out <- which(!is.na(col))
+  if (length(out) == 0) return(NA)  # column is all NA
+  return(out[1] - 1)  # how many rows before first non-NA
+})
 
