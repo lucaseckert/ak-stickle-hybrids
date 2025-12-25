@@ -8,16 +8,15 @@ library(tidyverse)
 library(purrr)
 
 ## for factors
-sources<-c("SR","WK","LG","SL","WB","FG","WT","TL")
+sources<-c("LG","SR","WK","SL","WT","WB","FG","TL")
 lakes<-c("CL","FL","HL","RL","CC","LL","LP","LO")
 source_cols_alt<-c("#08519c","#3182bd","#6baed6","#bdd7e7",
-                   "#bae4b3","#74c476","#31a354","#006d2c")
+                   "#006d2c","#31a354","#74c476","#bae4b3")
 
 #### data import ####
 
 ## success data
-success<-read.csv("02_tidy-data/source-effect-means.csv") %>% 
-  rename(source=source_level)
+success<-read.csv("02_tidy-data/source-effect-means-new.csv")
 
 ## genetic diversity
 diversity<-read.csv("02_tidy-data/other-data/ak_diversity.csv") %>%
@@ -59,13 +58,22 @@ parasites<-lethal %>%
 ggplot(parasites, aes(x=source, y=parasite_rate, fill=year))+
   geom_bar(stat="identity", position="dodge")
 
+## gravidity
+gravidity<-lethal %>%
+  group_by(source,year) %>% 
+  summarize(gravid_prop=sum(gravid, na.rm=T)/n())
+
+ggplot(gravidity, aes(x=source, y=gravid_prop, fill=year))+
+  geom_bar(stat="identity", position="dodge")
+
 ## combining
 data<-success %>%
   left_join(pivot_wider(diversity,names_from = metric)) %>% 
   left_join(morts) %>% 
   left_join(filter(body_size, year=="2019")) %>% 
   left_join(filter(parasites, year=="2019")) %>% 
-  select(-year, -theta_watterson, -parasite_rate)
+  left_join(filter(gravidity, year=="2019")) %>% 
+  select(-year, -theta_watterson, -parasite_rate, -gravid_prop)
 
 #### graphs #####
 graph_data<-data %>% pivot_longer(cols = c(mean_effect_1, mean_effect_net),
@@ -87,9 +95,10 @@ timespan_labels <- c(
   "net" = "Net Change")
 
 graph_data %>%
+  mutate(source=factor(source, levels=sources)) %>%
   ggplot(aes(x=predictor_value,y=response_value, fill=source))+
   geom_smooth(aes(group = 1), method = "lm", color = "grey", linetype="dashed", se = FALSE) +
-  geom_point(shape=21, size=4)+
+  geom_point(shape=21, size=5, alpha=0.75)+
   scale_fill_manual(values = source_cols_alt)+
   facet_grid(rows = vars(timespan), cols = vars(predictor_var), scales = "free",
              labeller = labeller(
@@ -106,7 +115,7 @@ graph_data %>%
         strip.text = element_text(size=16, face="bold"),
         strip.background = element_rect(fill = "grey95"))
 
-ggsave(filename = "03_figures/trait-success.tiff",
+ggsave(filename = "03_figures/trait-success-new.tiff",
        device = "tiff",
        width = 1440, height=800, units = "px",
        dpi=300, scale=3)
@@ -129,6 +138,7 @@ for (i in 1:nrow(combs)){
   names(models)[i]<-formula_str
 }
 
+## summary table
 summary_table <- map_df(models, ~{
   tibble(
     effect = .$coefficients[2,1],
@@ -136,6 +146,19 @@ summary_table <- map_df(models, ~{
     adj_r2 = .$adj.r.squared,
     p_value = pf(.$fstatistic[1], .$fstatistic[2], .$fstatistic[3], lower.tail = FALSE)
   )
-}, .id = "formula")
+}, .id = "formula") %>% 
+  mutate(time=str_extract(formula, "mean_effect_[^ ]+")) %>%
+  group_by(time) %>%
+  mutate(adj_p_value=p.adjust(p_value, method = "BH")) %>%
+  ungroup()
+  
+## export
+summary_table %>% 
+  select(time, formula, effect, r2, adj_r2, p_value, adj_p_value) %>% 
+  mutate(across(where(is.numeric), ~ round(., 3))) %>%
+  arrange(time) %>%
+  flextable::flextable() %>% 
+  flextable::save_as_docx(path="03_figures/tables/trait-lm-results.docx")
+
 
 lm(scale(mean_effect_1) ~ scale(mortality_rate) + scale(theta_pi), data=data) %>% summary()
