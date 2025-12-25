@@ -92,7 +92,7 @@ drift_sims<-readRDS("02_tidy-data/other-data/drift-sims.RDS") %>%
   rename(lake=Lake)
 
 ## for factors
-sources<-c("SR","WK","LG","SL","WB","FG","WT","TL")
+sources<-c("LG","SR","WK","SL","WT","WB","FG","TL")
 lakes<-c("CC","LL","LP","CL","FL","HL","RL","LO","GL")
 source_cols_alt<-c("#08519c","#3182bd","#6baed6","#bdd7e7",
                    "#bae4b3","#74c476","#31a354","#006d2c")
@@ -171,4 +171,44 @@ for (j in 1:nrow(success)) {
   success$P_value[j] <- P_value
   success$N_replicates[j] <- length(simulated_changes)
 }
+
+## new method
+p_val_results <- drift_sims %>%
+  group_by(lake, source) %>%
+  summarize(
+    # Get observed delta for this specific lake/source
+    # (We use first() because delta is the same for all sim rows in a group)
+    obs_delta = success$delta[success$lake == cur_group()$lake & 
+                                success$source == cur_group()$source][1],
+    
+    # Count extreme values (Two-tailed)
+    n_extreme = sum(abs(value) >= abs(obs_delta), na.rm = TRUE),
+    n_sim = sum(!is.na(value)),
+    
+    # Calculate P-value with the +1 correction
+    p_rand = (n_extreme + 1) / (n_sim + 1),
+    
+    # Calculate null distribution metrics for reporting
+    null_mean = mean(value, na.rm = TRUE),
+    ci_low = quantile(value, 0.025, na.rm = TRUE),
+    ci_high = quantile(value, 0.975, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# 2. Merge back into your success dataframe
+success_final <- success %>%
+  select(lake, source, delta) %>%
+  left_join(p_val_results, by = c("lake", "source")) %>%
+  mutate(
+    sig = factor(if_else(p_rand <= 0.05, 1, 0)),
+    source = factor(source, levels = sources),
+    lake = factor(lake, levels = lakes)
+  ) %>% 
+  mutate(across(where(is.numeric), round, 3)) %>% 
+  mutate(ci=paste0(ci_low, " - ", ci_high)) %>% 
+  select(lake,source,delta,null_mean,ci,p_rand)
+
+## export
+write.csv(success_final, file = "03_figures/tables/drift-sim-results.csv",
+          row.names = F, quote = F)
 
