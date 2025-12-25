@@ -1,18 +1,17 @@
 #### Source Success ####
 
-## Description: exploring source population success from ancestry data
+## Description: quantifying source population success from inferred ancestry data
 ## Author: Lucas Eckert (lucas.eckert@mail.mcgill.ca)
 
 ## packages 
 library(tidyverse)
-library(lme4)
-library(lmerTest)
+library(cowplot)
 
 ## ancestry data
 ancestry_data<-read.csv("./02_tidy-data/final-ancestry.csv")
 
 ## for factors
-sources<-c("SR","WK","LG","SL","WB","FG","WT","TL")
+sources<-c("LG","SR","WK","SL","WT","WB","FG","TL")
 lakes<-c("CL","FL","HL","RL","CC","LL","LP","LO","GL")
 limnetic_lakes<-c("CL","FL","HL","RL")
 benthic_lakes<-c("CC","LL","LP")
@@ -20,8 +19,7 @@ both_lakes<-c("LO","GL")
 source_cols<-c("#08519c","#3182bd","#6baed6","#bdd7e7",
                "#fdbe85","#fd8d3c","#e6550d","#a63603")
 source_cols_alt<-c("#08519c","#3182bd","#6baed6","#bdd7e7",
-                   "#bae4b3","#74c476","#31a354","#006d2c")
-
+                   "#006d2c","#31a354","#74c476","#bae4b3")
 ## standardize year
 ancestry_data<-ancestry_data %>% mutate(year=case_when(
   year==19 ~ 0,
@@ -32,6 +30,15 @@ ancestry_data<-ancestry_data %>% mutate(year=case_when(
   year==23 & lake=="GL" ~ 1,
   year==24 & lake=="GL" ~ 2
 ))
+
+## by year, find the proportion of entries where one of the "_round" columns =1
+admixture<-ancestry_data %>%
+  filter(year %in% c(1,2)) %>% 
+  group_by(lake,year) %>%
+  summarize(pure = mean(if_any(ends_with("_round"), ~ .x == 1), na.rm = TRUE),
+            .groups = "drop") %>% 
+  group_by(year) %>%
+  summarize(mean(pure))
 
 ## source success
 round_cols<-c("FG_round","TL_round","WB_round","WT_round","LG_round","SL_round","SR_round","WK_round")
@@ -83,6 +90,25 @@ lethal<-ancestry_data %>% filter(lake%in%lakes) %>%
   select(lake, year, source, prop) %>% 
   pivot_wider(names_from = year, values_from = prop,names_glue = "prop_{year}",values_fill = NA)
 
+## success data to export
+ep<-0.01546392
+success1<-left_join(stocks,lethal) %>% 
+  mutate(logratio_1=log((prop_1+ep)/(prop_actual_stocked+ep)),
+         logratio_2=log((prop_2+ep)/(prop_1+ep)),
+         logratio_net=log((prop_2+ep)/(prop_actual_stocked+ep))) %>% 
+  select(lake,source,logratio_1,logratio_2,logratio_net,prop_actual_stocked,prop_1) %>% 
+  pivot_longer(cols = starts_with("logratio"),
+               values_to = "logratio",
+               names_to = "time",
+               names_prefix = "logratio_") %>% 
+  mutate(log_init_prop=case_when(
+    time %in% c("1","net") ~ log(prop_actual_stocked+ep),
+    time == "2" ~ log(prop_1+ep))) %>% 
+  select(-starts_with("prop"))
+
+write.csv(success1, file="02_tidy-data/success-data-logratio.csv",
+          quote = F, row.names = F)
+
 ## props
 props<-left_join(stocks,lethal) %>% 
   pivot_longer(cols = starts_with("prop"), names_to = "time", values_to = "prop") %>% 
@@ -92,29 +118,41 @@ props<-left_join(stocks,lethal) %>%
 #g_props<-filter(props, lake=="GL", time %in% c("prop_actual_stocked","prop_0.5"))
 #saveRDS(g_props, file = "02_tidy-data/g-props.RDS")
 
-props$lake<-factor(props$lake, levels = c(limnetic_lakes,benthic_lakes,both_lakes))
-props_fig<-ggplot(filter(props, time_numeric%in%c(2,3,4,5), !is.na(prop)), aes(x=time_numeric,y=prop,color=source))+
-  geom_line(linewidth=1.5)+
-  geom_point(size=3)+
+## props fig
+shape_vals<-rep(c(20,18),4)
+props_plot <- props %>%
+  filter(time_numeric%in%c(2,3,4), !is.na(prop)) %>%
+  mutate(lake = factor(lake, levels = c(benthic_lakes, both_lakes, limnetic_lakes)))
+props_fig<-ggplot(props_plot, aes(x=time_numeric,y=prop,color=source))+
+  geom_line(linewidth=1.25, alpha=0.7)+
+  geom_point(aes(shape = source), size=4.5)+
+  scale_shape_manual(values = shape_vals)+
   scale_x_continuous(
-    breaks = c(2,3,4,5),
-    labels = c("0", "1", "2","3"))+
+    breaks = c(2,3,4),
+    labels = c("0", "1", "2"))+
   scale_color_manual(values=source_cols_alt)+
   theme_bw()+
-  labs(x="Year", y="Proportion", color="Source")+
-  facet_wrap(~lake, nrow=2)+
+  labs(x="Year", y="Proportion", color="Source\nPopulation", shape="Source\nPopulation")+
+  guides(color = guide_legend(
+    override.aes = list(
+      linetype = 0,
+      linewidth = 0)))+
+  facet_wrap(~lake, nrow=2, dir="lb")+
   theme(panel.grid.minor = element_blank(),
         legend.position = "inside",
-        legend.position.inside = c(0.9,0.25),
-        axis.title = element_text(size = 18),
-        axis.text = element_text(size=11),
+        legend.position.inside = c(0.9,0.8),
+        axis.title = element_text(size = 16),
+        axis.text = element_text(size=14),
         legend.text = element_text(size=14),
-        legend.title = element_text(size = 18),
-        strip.text = element_text(size=14))
-ggsave(filename = "02_tidy-data/figures/props-fig.tiff",
+        legend.title = element_text(size = 16, hjust=0.5, face="bold"),
+        strip.text = element_text(size=14, face="bold"),
+        strip.background = element_rect(fill = "grey95"))
+
+ggsave(props_fig,
+       filename = "03_figures/props-fig.tiff",
        device = "tiff",
        width = 1440, height=900, units = "px",
-       dpi=300)
+       dpi=300, scale=2)
 
 ## deltas
 deltas<-left_join(stocks,lethal) %>% 
@@ -132,8 +170,150 @@ deltas<-left_join(stocks,lethal) %>%
   ))
 
 ## this one maybe
+deltas_plot <- deltas %>%
+  filter(!is.na(delta), time != 3) %>%
+  mutate(lake = factor(lake, levels = c(benthic_lakes, both_lakes, limnetic_lakes)))
+
+deltas_fig<- ggplot(deltas_plot, aes(x = time, y = delta, color = source))+
+  geom_hline(yintercept = 0, linetype="dashed", color="grey", linewidth=0.75)+
+  geom_line(linewidth=1.25, alpha=0.7)+
+  geom_point(aes(shape = source), size=4.5)+
+  scale_shape_manual(values = shape_vals)+
+  scale_x_continuous(
+    breaks = c(0, 1, 2),
+    labels = c("0", "1", "2"),
+    expand = expansion(mult = c(0.1, 0.1)))+
+  scale_color_manual(values=source_cols_alt)+
+  theme_bw()+
+  labs(x="Year", y=expression(Delta~"Proportion"), color="Source\nPopulation", shape="Source\nPopulation")+
+  guides(color = guide_legend(
+    override.aes = list(
+        linetype = 0,
+        linewidth = 0)))+
+  facet_wrap(~lake, nrow=2, dir="lb")+
+  theme(panel.grid.minor = element_blank(),
+        legend.position = "inside",
+        legend.position.inside = c(0.9,0.8),
+        axis.title = element_text(size = 16),
+        axis.text = element_text(size=14),
+        legend.text = element_text(size=14),
+        legend.title = element_text(size = 16, hjust=0.5, face="bold"),
+        strip.text = element_text(size=14, face="bold"),
+        strip.background = element_rect(fill = "grey95"))
+
+ggsave(deltas_fig,
+       filename = "03_figures/delta-prop-fig.tiff",
+       device = "tiff",
+       width = 1440, height=900, units = "px",
+       dpi=300, scale=2)
+
+#### TIMESPANS ####
+
+## loon
+loon<-filter(deltas, lake=="LO", time<4, time>0) %>% 
+  mutate(delta = abs(case_when(time==1 ~ prop_1-prop_0,
+                               time==2 ~ prop_2-prop_1,
+                               time==3 ~ prop_3-prop_2)))
+
+loon_plot<-ggplot(loon, aes(x=time, y=delta, color=source))+
+  geom_line(aes(color=source), alpha=0.75, linewidth =1.5)+
+  geom_point(aes(shape = source), size=6)+
+  scale_shape_manual(values = shape_vals)+
+  geom_smooth(method="lm", color="grey50", se=F, linewidth=1, linetype="dashed")+
+  scale_color_manual(values=source_cols_alt)+
+  scale_x_continuous(breaks=c(1,2,3),
+                     labels = c("Year 1","Year 2","Year 3"))+
+  labs(x="Year", y=expression("Abs."~Delta~"Proportion"))+
+  annotate("text", label="B", x=2.9, y=0.235, size=10)+
+  theme_bw()+
+  theme(panel.grid.minor = element_blank(),
+        legend.position = "none",
+        axis.title.y = element_text(size = 20),
+        axis.title.x = element_blank(),
+        axis.text.x = element_text(size=18, hjust = 0.65),
+        axis.text.y = element_text(size=14))
+
+lm(delta~time, data=filter(loon, is.finite(delta))) %>% summary()
+
+## g lake stuff
+g_props<-readRDS("02_tidy-data/g-props.RDS") %>%
+  select(lake,source,time,prop) %>% 
+  pivot_wider(values_from = prop, names_from = time) %>% 
+  mutate(delta=prop_0.5-prop_actual_stocked,
+         count=prop_0.5*58,
+         time=0.5)
+
+g_deltas<-deltas %>% filter(lake=="GL") %>% 
+  mutate(delta=prop_2-prop_actual_stocked) %>% 
+  select(lake,source,delta) %>% 
+  distinct() %>% 
+  mutate(time=2) %>% 
+  bind_rows(select(g_props,lake,source,delta,time)) %>% 
+  bind_rows(
+    data.frame(lake="GL", source=g_props$source, time=0, delta=0)
+  ) %>% mutate(seg = ifelse(time <= 0.5, "before", "after"))
+
+
+source_cols_g<-c("#3182bd","#6baed6","#bdd7e7",
+                 "#006d2c","#31a354","#74c476","#bae4b3")
+
+g_plot<-ggplot(g_deltas, aes(x=time, y=delta, color=source))+
+  geom_vline(xintercept = 0.5, color="grey", linetype="dashed", linewidth=1)+
+  geom_line(aes(color=source), alpha=0.75, linewidth =1.5)+
+  geom_point(aes(shape = source), size=6)+
+  scale_shape_manual(values = shape_vals[-1])+
+  scale_color_manual(values=source_cols_alt[-1])+
+  scale_x_continuous(breaks = c(0.5,2), labels = c("1 month","2 years"))+
+  labs(x="", y=expression(Delta~"Proportion"))+
+  annotate("text", label="A", x=0.1, y=0.135, size=10)+
+  theme_bw()+
+  theme(panel.grid.minor = element_blank(),
+        legend.position = "none",
+        axis.title.y = element_text(size = 20),
+        axis.title.x = element_blank(),
+        axis.text.x = element_text(size=18, hjust=0.8),
+        axis.text.y = element_text(size=14))+
+  annotate("segment", x = 0.7, xend = 0.8, y = -Inf, yend = -Inf, linewidth=0.1) +
+  coord_cartesian(ylim = c(-0.15, 0.15), clip = "off") +
+  theme(panel.border = element_rect(color = "grey20", linewidth = 0.25)) +
+  annotate("text", x = 1, y = -0.165, label = "//", size = 6, color="grey20")+
+  scale_y_continuous(
+    breaks = seq(-0.15, 0.15, by = 0.05), 
+    labels = c("-0.15", "-0.10", "-0.05", "0", "0.05", "0.10", "0.15"))
+
+chisq<-chisq.test(x=g_props$count, p=g_props$prop_actual_stocked)
+chisq$expected
+g_props$p_value_approx <- 2 * pnorm(-abs(chisq$residuals))
+
+time_fig<- plot_grid(g_plot,loon_plot, ncol = 2)
+ggsave(time_fig, filename = "03_figures/timespans-fig.tiff",
+       device = "tiff",
+       width = 1440, height=550, units = "px",
+       dpi=300, scale=2.5)
+
+
+#### OLD STUFF #####
+
+ep<-0.01546392
+deltas2<-left_join(stocks,lethal) %>% 
+  mutate(delta0=0,
+         delta1=log((prop_1+ep)/(prop_actual_stocked+ep)),
+         delta2=log((prop_2+ep)/(prop_actual_stocked+ep)),
+         delta3=log((prop_3+ep)/(prop_actual_stocked+ep))) %>% 
+  select(-delta_prop) %>% 
+  pivot_longer(cols = starts_with("delta"), names_to = "time", values_to = "delta_logratio") %>% 
+  mutate(time=as.numeric(substr(time,6,6)))
+
+## selection for marqus
+loon<-props %>% filter(lake=="LO",time%in% c("prop_actual_stocked","prop_3")) %>% 
+  mutate(ecotype=factor(if_else(source%in%c("FG","TL","WB","WT"),"benthic","limnetic"))) %>% 
+  group_by(time,ecotype) %>% 
+  summarize(ecotype_prop=sum(prop))
+s<-((loon[4,3]/loon[2,3])^(1/3))-1
+
+## this one maybe
 deltas$lake<-factor(deltas$lake, levels = c(benthic_lakes,both_lakes,limnetic_lakes))
-ggplot(filter(deltas, !is.na(delta)), aes(x=time,y=delta_scaled,color=source))+
+ggplot(filter(deltas, !is.na(delta)), aes(x=time,y=delta,color=source))+
   geom_hline(yintercept = 0, linetype="dashed", color="grey", linewidth=1)+
   geom_line(linewidth=1.5)+
   geom_point(size=3)+
@@ -142,7 +322,7 @@ ggplot(filter(deltas, !is.na(delta)), aes(x=time,y=delta_scaled,color=source))+
     labels = c("0", "1", "2","3"))+
   scale_color_manual(values=source_cols_alt)+
   theme_bw()+
-  labs(x="Year", y="Scaled Change in Frequency", color="Source\nPopulation")+
+  labs(x="Year", y="Change in Frequency", color="Source\nPopulation")+
   facet_wrap(~lake, nrow=2, dir="lb")+
   theme(panel.grid.minor = element_blank(),
         legend.position = "inside",
@@ -158,6 +338,29 @@ ggsave(filename = "03_figures/delta-prop-fig.tiff",
        device = "tiff",
        width = 1440, height=900, units = "px",
        dpi=300, scale=2)
+
+## log ratio plot
+deltas2$lake<-factor(deltas2$lake, levels = c(benthic_lakes,both_lakes,limnetic_lakes))
+ggplot(filter(deltas2, !is.na(delta_logratio)), aes(x=time,y=delta_logratio,color=source))+
+  #geom_hline(yintercept = 0, linetype="dashed", color="grey", linewidth=1)+
+  geom_line(linewidth=1.5)+
+  geom_point(size=3)+
+  scale_x_continuous(
+    breaks = c(0, 1, 2,3),
+    labels = c("0", "1", "2","3"))+
+  scale_color_manual(values=source_cols_alt)+
+  theme_bw()+
+  labs(x="Year", y="Change in Frequency", color="Source\nPopulation")+
+  facet_wrap(~lake, nrow=2, dir="lb")+
+  theme(panel.grid.minor = element_blank(),
+        legend.position = "inside",
+        legend.position.inside = c(0.9,0.8),
+        axis.title = element_text(size = 16),
+        axis.text = element_text(size=14),
+        legend.text = element_text(size=14),
+        legend.title = element_text(size = 16, hjust=0.5, face="bold"),
+        strip.text = element_text(size=16, face="bold"),
+        strip.background = element_rect(fill = "grey95"))
 
 delta_means<-deltas %>% group_by(lake,time) %>% 
   summarize(delta_mean=mean(delta,na.rm=T),
@@ -241,6 +444,32 @@ deltas2<-left_join(stocks,lethal) %>%
   select(lake, source, time, delta, delta_norm, initial_prop_norm)
 
 write.csv(deltas2, file="02_tidy-data/success-data.csv",
+          quote = F, row.names = F)
+
+## multinomial
+success2<-left_join(stocks,lethal) %>% 
+  mutate(prop_0=prop_actual_stocked,
+         count_1=round(prop_1*1000),
+         count_2=round(prop_2*1000),
+         count_net=round(prop_2*1000),
+         n_total=1000,
+         introduced=1) %>% 
+  select(lake,source,introduced,n_total,count_1,count_2,count_net,prop_0,prop_1)
+
+df_full<-expand_grid(lake = lakes, source = sources) %>% 
+  left_join(success2, by = c("lake", "source")) %>% 
+  mutate(introduced = ifelse(is.na(prop_0), 0, 1),
+         across(where(is.numeric), ~replace_na(., 0))) %>% 
+  pivot_longer(cols = starts_with("count"),
+               values_to = "count",
+               names_to = "time",
+               names_prefix = "count_") %>% 
+  mutate(init_prop=case_when(
+    time %in% c("1","net") ~ prop_0,
+    time == "2" ~ prop_1)) %>% 
+  select(-starts_with("prop"))
+
+write.csv(df_full, file="02_tidy-data/success-data-multinomial.csv",
           quote = F, row.names = F)
 
 ## freq dep
@@ -373,12 +602,12 @@ loon<-filter(deltas, lake=="LO", time<4, time>0) %>%
 
 loon_plot<-ggplot(loon, aes(x=time,y=delta))+
   geom_line(aes(color=source), alpha=0.5, linewidth =2)+
-  geom_point(aes(fill=source), size=5, shape=21)+
-  geom_smooth(method="lm", color="grey40", fill="grey", size=1, linetype="dashed")+
+  geom_point(aes(fill=source), size=5, shape=21, alpha=0.75)+
+  geom_smooth(method="lm", color="grey40", se=F, linewidth=1, linetype="dashed")+
   scale_fill_manual(values=source_cols_alt)+
   scale_color_manual(values=source_cols_alt)+
   scale_x_continuous(breaks=c(1,2,3))+
-  labs(x="Year", y="Abs. Change in Proportion")+
+  labs(x="Year", y="Abs. Change in Frequency")+
   annotate("text", label="B", x=2.9, y=0.23, size=10)+
   theme_bw()+
   theme(panel.grid.minor = element_blank(),
@@ -394,16 +623,47 @@ g_props<-readRDS("02_tidy-data/g-props.RDS") %>%
   select(lake,source,time,prop) %>% 
   pivot_wider(values_from = prop, names_from = time) %>% 
   mutate(delta=prop_0.5-prop_actual_stocked,
-         count=prop_0.5*58)
+         count=prop_0.5*58,
+         time=0.5)
+
+g_deltas<-deltas %>% filter(lake=="GL") %>% 
+  mutate(delta=prop_2-prop_actual_stocked) %>% 
+  select(lake,source,delta) %>% 
+  distinct() %>% 
+  mutate(time=2) %>% 
+  bind_rows(select(g_props,lake,source,delta,time)) %>% 
+  bind_rows(
+    data.frame(lake="GL", source=g_props$source, time=0, delta=0)
+  ) %>% mutate(seg = ifelse(time <= 0.5, "before", "after"))
+  
 
 source_cols_g<-c("#08519c","#3182bd","#bdd7e7",
                  "#bae4b3","#74c476","#31a354","#006d2c")
 
+g_plot<-ggplot(g_deltas, aes(x=time, y=delta))+
+  #geom_hline(yintercept = 0, color="grey", linetype="dashed", linewidth=1)+
+  geom_vline(xintercept = 0.5, color="grey", linetype="dashed", linewidth=1)+
+  geom_line(data=filter(g_deltas, time<2), aes(color = source), linewidth = 2, alpha = 0.75) +
+  geom_line(data=filter(g_deltas, time>0), aes(color = source), linewidth = 2, alpha = 0.5) +
+  geom_point(aes(fill=source), size=5, shape=21, alpha=0.75)+
+  scale_color_manual(values=source_cols_g)+
+  scale_fill_manual(values=source_cols_g)+
+  scale_x_continuous(breaks = c(0.5,2), labels = c("1 month","2 years"))+
+  labs(x="", y="Change in Frequency")+
+  annotate("text", label="A", x=0.1, y=0.11, size=10)+
+  theme_bw()+
+  theme(panel.grid.minor = element_blank(),
+        legend.position = "none",
+        axis.title = element_text(size = 20),
+        axis.text.x = element_text(size=18, hjust=0.8),
+        axis.text.y = element_text(size=14))
+
+
 g_plot<-ggplot(g_props, aes(x=source, y=delta, fill=source))+
-  geom_bar(stat="identity", color="black", linewidth =0.5)+
+  geom_bar(stat="identity", color="black", linewidth =0.5, alpha=0.75)+
   geom_hline(yintercept = 0,color="black", linewidth=0.5)+
   scale_fill_manual(values = source_cols_g)+
-  labs(x="Source Population", y="Change in Proportion")+
+  labs(x="Source Population", y="Change in Frequency")+
   annotate("text", label="A", x=1, y=0.12, size=10)+
   theme_bw()+
   theme(panel.grid.minor = element_blank(),
@@ -423,17 +683,21 @@ ggsave(fig, filename = "03_figures/timespans-fig.tiff",
        width = 1440, height=550, units = "px",
        dpi=300, scale=2.5)
 
-deltas3<- deltas2 %>%
+deltas3<- deltas %>%
   filter(time %in% c(1,2)) %>% 
   mutate(abs_delta=abs(case_when(time==1 ~ prop_1-prop_actual_stocked,
-                                 time==2 ~ prop_2-prop_1)))
+                                 time==2 ~ prop_2-prop_1))) %>% 
+  select(lake,source,time,abs_delta)
 
-ggplot(deltas3, aes(x=factor(time), y=abs_delta))+
-  geom_jitter(aes(fill=source), width = 0.1, shape=21, size=4, alpha=0.75)+
-  geom_boxplot(outliers=F, alpha=0.5, fill="grey90", staplewidth = 0.1)+
+ggplot(deltas3, aes(x=time, y=abs_delta))+
+  geom_line(aes(color=source, group = interaction(lake,source)), alpha=0.3, linewidth =1)+
+  geom_jitter(aes(fill=source), width = 0, shape=21, size=4, alpha=0.75)+
+  #geom_boxplot(outliers=F, alpha=0.5, fill="grey90", staplewidth = 0.1)+
+  geom_smooth(method = "lm", linewidth=1.25, color="grey50", linetype="dashed", se=F)+
   scale_fill_manual(values=source_cols_alt)+
-  scale_x_discrete(labels = c("Year 1","Year 2"))+
-  labs(y="Abs. Change in Proportion")+
+  scale_color_manual(values=source_cols_alt)+
+  scale_x_continuous(breaks=c(1,2), labels = c("Year 1","Year 2"), limits=c(0.85,2.15))+
+  labs(y="Abs. Change in Frequency")+
   theme_bw()+
   theme(panel.grid.minor = element_blank(),
         legend.position = "none",
@@ -443,10 +707,17 @@ ggplot(deltas3, aes(x=factor(time), y=abs_delta))+
         axis.title.x = element_blank())
 ggsave(filename = "03_figures/timespans-sup-fig.tiff",
        device = "tiff",
-       width = 1200, height=600, units = "px",
+       width = 800, height=600, units = "px",
        dpi=300, scale=2.5)
 
-lm(abs_delta~time, data = deltas3) %>% summary()
+deltas4<-deltas3 %>% mutate(time=paste0("time_",time)) %>% 
+  pivot_wider(names_from = time, values_from = abs_delta) %>% 
+  mutate(delta= time_2 - time_1) %>% 
+  mutate(check=delta<0)
+mean(deltas4$delta, na.rm=T)
+sum(deltas4$check, na.rm=T)/nrow(filter(deltas4,!is.na(check)))
+
+lm(abs_delta~time+lake*source, data = deltas3) %>% summary()
 t.test(abs_delta~time, data = deltas3)
 
 ggplot(success, aes(x=lake, y=prop, fill=source))+
