@@ -186,7 +186,7 @@ fst<-read.csv("02_tidy-data/other-data/ak-fst.csv") %>%
   mutate(genotype=paste0(pop1,pop2))
 
 ## adaptive fst
-adapt_fst<-read.csv("02_tidy-data/assortment/adaptive-fst.csv") %>% 
+adapt_fst<-read.csv("02_tidy-data/assortment/adaptive-fst-10.csv") %>% 
   # separate pair column into first and second
   separate(pair, into = c("first", "second"), sep = "\\.") %>%
   select(first,second,fst_adapt=weighted_fst) %>% 
