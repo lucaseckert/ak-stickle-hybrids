@@ -16,7 +16,7 @@ lakes<-c("CL","FL","HL","RL","CC","LL","LP","LO")
 source_cols<-c("#08519c","#3182bd","#6baed6","#bdd7e7",
                "#fdbe85","#fd8d3c","#e6550d","#a63603")
 source_cols_alt<-c("#08519c","#3182bd","#6baed6","#bdd7e7",
-                   "#bae4b3","#74c476","#31a354","#006d2c")
+                   "#006d2c","#31a354","#74c476","#bae4b3")
 
 ## mortalities
 score_cols<-c("FG_score","TL_score","WB_score","WT_score","LG_score","SL_score","SR_score","WK_score")

@@ -95,7 +95,7 @@ drift_sims<-readRDS("02_tidy-data/other-data/drift-sims.RDS") %>%
 sources<-c("LG","SR","WK","SL","WT","WB","FG","TL")
 lakes<-c("CC","LL","LP","CL","FL","HL","RL","LO","GL")
 source_cols_alt<-c("#08519c","#3182bd","#6baed6","#bdd7e7",
-                   "#bae4b3","#74c476","#31a354","#006d2c")
+                   "#006d2c","#31a354","#74c476","#bae4b3")
 
 cis<-drift_sims %>% 
   group_by(lake,source) %>% 
@@ -119,19 +119,21 @@ ggplot(drift_sims, aes(x=value, fill=source))+
     data = success,                                       
     aes(xintercept = delta, color = source, linetype = sig),       
     linewidth=1, alpha=1) +
-  scale_linetype_manual(values=c(2,1))+
+  scale_linetype_manual(values=c(2,1), guide="none")+
   scale_fill_manual(values=source_cols_alt)+
-  scale_color_manual(values=source_cols_alt)+
+  scale_color_manual(values=source_cols_alt, guide="none")+
   facet_wrap(~lake, scales="free")+
-  labs(x="Change in Proportion")+
+  labs(x="Change in Proportion", fill="Source\nPopulation")+
   theme_bw()+
   theme(panel.grid.minor = element_blank(),
-        legend.position = "none",
-        axis.title.x = element_text(size = 16),
+        legend.position = "right",
+        axis.title.x = element_text(size = 14),
         axis.title.y = element_blank(),
         axis.text = element_text(size=12),
         strip.text = element_text(size=12),
-        strip.background = element_rect(fill = "grey95"))
+        strip.background = element_rect(fill = "grey95"),
+        legend.text = element_text(size=12),
+        legend.title = element_text(size = 14, hjust=0.5, face="bold"))
 
 ggsave(filename = "03_figures/drift-sims.png",
        device = "png",

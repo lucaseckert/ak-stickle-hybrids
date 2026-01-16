@@ -94,26 +94,31 @@ timespan_labels <- c(
   "1" = "Year 1 Change",
   "net" = "Net Change")
 
+shape_vals<-rep(c(18,20),4)
+
 graph_data %>%
   mutate(source=factor(source, levels=sources)) %>%
-  ggplot(aes(x=predictor_value,y=response_value, fill=source))+
+  ggplot(aes(x=predictor_value,y=response_value, color=source))+
   geom_smooth(aes(group = 1), method = "lm", color = "grey", linetype="dashed", se = FALSE) +
-  geom_point(shape=21, size=5, alpha=0.75)+
-  scale_fill_manual(values = source_cols_alt)+
+  geom_point(aes(shape=source), size=7)+
+  scale_shape_manual(values = shape_vals)+
+  scale_color_manual(values = source_cols_alt)+
   facet_grid(rows = vars(timespan), cols = vars(predictor_var), scales = "free",
              labeller = labeller(
                timespan = timespan_labels,
                predictor_var = predictor_labels
              )) +
-  labs(y="Mean Source Effect Size")+
+  labs(y="Mean Source Effect Size", color="Source\nPopulation", shape="Source\nPopulation")+
   theme_bw()+
   theme(panel.grid.minor = element_blank(),
-        legend.position = "none",
+        legend.position = "right",
         axis.title = element_text(size = 18),
         axis.title.x = element_blank(),
         axis.text = element_text(size=14),
         strip.text = element_text(size=16, face="bold"),
-        strip.background = element_rect(fill = "grey95"))
+        strip.background = element_rect(fill = "grey95"),
+        legend.text = element_text(size=16),
+        legend.title = element_text(size = 18, hjust=0.5, face="bold"))
 
 ggsave(filename = "03_figures/trait-success-new.tiff",
        device = "tiff",

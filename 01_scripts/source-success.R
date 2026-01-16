@@ -6,6 +6,7 @@
 ## packages 
 library(tidyverse)
 library(cowplot)
+library(patchwork)
 
 ## ancestry data
 ancestry_data<-read.csv("./02_tidy-data/final-ancestry.csv")
@@ -119,7 +120,7 @@ props<-left_join(stocks,lethal) %>%
 #saveRDS(g_props, file = "02_tidy-data/g-props.RDS")
 
 ## props fig
-shape_vals<-rep(c(20,18),4)
+shape_vals<-rep(c(18,20),4)
 props_plot <- props %>%
   filter(time_numeric%in%c(2,3,4), !is.na(prop)) %>%
   mutate(lake = factor(lake, levels = c(benthic_lakes, both_lakes, limnetic_lakes)))
@@ -207,6 +208,90 @@ ggsave(deltas_fig,
        width = 1440, height=900, units = "px",
        dpi=300, scale=2)
 
+## dans idea
+facet_levels <- c(
+  "CL", "FL", "HL", "RL",        # row 1
+  "CC", "LL", "LP", "BLANK1",    # row 2
+  "LO", "GL", "BLANK2", "BLANK3" # row 3
+)
+
+deltas_plot3 <- deltas_plot %>%
+  mutate(lake_fac = factor(lake, levels = facet_levels)) %>%
+  bind_rows(
+    tibble(
+      lake = NA,
+      time = NA,
+      delta = NA,
+      source = NA,
+      lake_fac = factor(
+        c("BLANK1", "BLANK2", "BLANK3"),
+        levels = facet_levels
+      )
+    )
+  )
+
+rect_df <- data.frame(
+  lake_fac = c("BLANK1", "BLANK2", "BLANK3"),
+  xmin = 0.5,
+  xmax = 1.5,
+  ymin = -0.1,
+  ymax = 0.1
+)
+
+ggplot(deltas_plot3, aes(x = time, y = delta, color = source)) +
+  geom_hline(yintercept = 0, linetype = "dashed",
+             color = "grey", linewidth = 0.75) +
+  geom_line(linewidth = 1.25, alpha = 0.7) +
+  geom_point(aes(shape = source), size = 4.5) +
+  scale_shape_manual(values = shape_vals, na.translate = FALSE) +
+  scale_color_manual(values = source_cols_alt, na.translate = FALSE) +
+  scale_x_continuous(
+    breaks = c(0, 1, 2),
+    labels = c("0", "1", "2"),
+    expand = expansion(mult = c(0.1, 0.1))
+  ) +
+  facet_wrap(
+    ~ lake_fac,
+    ncol = 4,
+    nrow = 3,
+    drop = FALSE,
+    labeller = labeller(
+      lake_fac = function(x) ifelse(grepl("BLANK", x), "", x)
+    )
+  ) +
+  labs(x="Year", y=expression(Delta~"Proportion"), color="Source\nPopulation", shape="Source\nPopulation") +
+  guides(color = guide_legend(
+    override.aes = list(
+      linetype = 0,
+      linewidth = 0
+    ),
+    nrow = 4
+  ),
+  shape = guide_legend(nrow = 4)
+  )+
+  theme_bw() +
+  theme(
+    panel.grid.minor = element_blank(),
+    strip.text = element_text(size = 14, face = "bold"),
+    strip.background = element_rect(fill = "grey95"),
+    axis.title.y = element_text(size = 16),
+    axis.title.x = element_text(size = 16, hjust = 0.37),
+    axis.text = element_text(size = 14),
+    legend.position = "inside",
+    legend.position.inside = c(0.875, 0.53),
+    legend.background = element_rect(fill = "white", color = "white"),
+    legend.text = element_text(size=16),
+    legend.title = element_text(size = 18, hjust=0.5, face="bold"),
+    legend.margin = margin(t = 16, r = 26, b = 20, l = 26)
+  )
+
+ggsave(filename = "03_figures/delta-prop-fig-new.tiff",
+       device = "tiff",
+       width = 1400, height=1000, units = "px",
+       dpi=300, scale=2)
+
+
+
 #### TIMESPANS ####
 
 ## loon
@@ -223,15 +308,21 @@ loon_plot<-ggplot(loon, aes(x=time, y=delta, color=source))+
   scale_color_manual(values=source_cols_alt)+
   scale_x_continuous(breaks=c(1,2,3),
                      labels = c("Year 1","Year 2","Year 3"))+
-  labs(x="Year", y=expression("Abs."~Delta~"Proportion"))+
+  labs(x="Year", y=expression("Abs."~Delta~"Proportion"), color="Source\nPopulation", shape="Source\nPopulation")+
+  guides(color = guide_legend(
+    override.aes = list(
+      linetype = 0,
+      linewidth = 0)))+
   annotate("text", label="B", x=2.9, y=0.235, size=10)+
   theme_bw()+
   theme(panel.grid.minor = element_blank(),
-        legend.position = "none",
+        legend.position = "right",
         axis.title.y = element_text(size = 20),
         axis.title.x = element_blank(),
         axis.text.x = element_text(size=18, hjust = 0.65),
-        axis.text.y = element_text(size=14))
+        axis.text.y = element_text(size=14),
+        legend.text = element_text(size=16),
+        legend.title = element_text(size = 18, hjust=0.5, face="bold"))
 
 lm(delta~time, data=filter(loon, is.finite(delta))) %>% summary()
 
@@ -275,7 +366,7 @@ g_plot<-ggplot(g_deltas, aes(x=time, y=delta, color=source))+
         axis.text.y = element_text(size=14))+
   annotate("segment", x = 0.7, xend = 0.8, y = -Inf, yend = -Inf, linewidth=0.1) +
   coord_cartesian(ylim = c(-0.15, 0.15), clip = "off") +
-  theme(panel.border = element_rect(color = "grey20", linewidth = 0.25)) +
+  theme(panel.border = element_rect(color = "black", linewidth = 0.2)) +
   annotate("text", x = 1, y = -0.165, label = "//", size = 6, color="grey20")+
   scale_y_continuous(
     breaks = seq(-0.15, 0.15, by = 0.05), 
@@ -285,7 +376,7 @@ chisq<-chisq.test(x=g_props$count, p=g_props$prop_actual_stocked)
 chisq$expected
 g_props$p_value_approx <- 2 * pnorm(-abs(chisq$residuals))
 
-time_fig<- plot_grid(g_plot,loon_plot, ncol = 2)
+time_fig<- plot_grid(g_plot,loon_plot, ncol = 2, rel_widths = c(1,1.3))
 ggsave(time_fig, filename = "03_figures/timespans-fig.tiff",
        device = "tiff",
        width = 1440, height=550, units = "px",
