@@ -5,6 +5,7 @@ library(tidyverse)
 library(ape)
 library(ggtree)
 library(cowplot)
+library(ggh4x)
 
 ## for factors
 sources<-c("SR","WK","LG","SL","WB","FG","WT","TL")
@@ -20,25 +21,31 @@ source_cols_alt<-c("#08519c","#3182bd","#6baed6","#bdd7e7",
 ## freq data
 freq_data<-read.csv("02_tidy-data/assortment/freq-data.csv") %>% 
   mutate(type=factor(if_else(pure==T,"pure","admixed")),
-         o_e = count_obs - count_exp_raw)
+         o_e = count_obs - count_exp_raw) %>% 
+  mutate(ecotype=factor(case_when(
+    lake %in% limnetic_lakes ~ "limnetic",
+    lake %in% benthic_lakes ~ "benthic",
+    lake %in% both_lakes ~ "both"
+  ), levels = c("benthic","limnetic","both")))
 
 ## plotting all
 all_plot<-ggplot(freq_data,aes(x=count_exp_raw,y=count_obs,fill=pure))+
   geom_abline(intercept=0, slope=1, linetype="dashed", color="grey50")+
   #geom_jitter(shape=21, size=3, alpha=0.6, width=0.05, height=0.05)+
-  geom_point(shape=21, size=3, alpha=0.6)+
-  scale_fill_manual(values = c("grey90","grey25"), labels=c("Admixed","Pure"))+
+  geom_point(shape=21, size=3, alpha=0.75)+
+  scale_fill_manual(values = c("grey45","grey90"), labels=c("Admixed","Pure"))+
   scale_x_sqrt(breaks=c(1,10,20,40,60))+
   scale_y_sqrt(breaks=c(1,10,20,40,60))+
   labs(x="Expected Count", y="Observed Count")+
   theme_bw()+
   theme(panel.grid.minor = element_blank(),
         legend.position = "inside",
-        legend.position.inside = c(0.2,0.85),
+        legend.position.inside = c(0.2,0.75),
         axis.title = element_text(size = 12),
         axis.text = element_text(size=10),
         legend.title = element_blank(),
-        legend.text = element_text(size=12))
+        legend.text = element_text(size=12),
+        legend.background = element_rect(color="grey90"))
 
 ## means
 source_means<-freq_data %>% 
@@ -128,6 +135,8 @@ means_all <- source_means %>%
   mutate(lake = "All")
 
 all_plot_levels<-c("All",limnetic_lakes,benthic_lakes,both_lakes)
+all_lake_cols<-c("grey95",rep("#6BAED6",4),rep("#74C476",3),rep("#70B9A6",2))
+ecotype_cols<-c("#74C476","#6BAED6","#70B9A6")
 
 freq_plot_data  <- bind_rows(freq_data, freq_all) %>% 
   mutate(lake = factor(lake, levels = all_plot_levels),
@@ -143,17 +152,17 @@ all_points<-ggplot(freq_plot_data, aes(x = type, y = o_e, fill = type)) +
     color = "black",
     linetype = "dashed"
   ) +
-  geom_jitter(aes(size=point_size), shape = 21, alpha = 0.5, width = 0.15) +
-  scale_size_manual(values = c(2.5,1.5)) +
+  geom_jitter(aes(size=point_size), shape = 21, alpha = 0.65, width = 0.15) +
+  scale_size_manual(values = c(2,1.5)) +
   geom_point(
     data = means_plot_data,
     aes(x = type, y = mean_o_e),
     shape = 3, size = 3, stroke = 1
   ) +
-  scale_fill_manual(values = c("grey90", "grey45"),
+  scale_fill_manual(values = c("grey45", "grey90"),
                     labels = c("Admixed", "Pure")) +
   scale_x_discrete(labels = c("", "")) +
-  labs(y = "Obs - Exp", x = "Ecotype") +
+  labs(y = "Obs. Count - Exp. Count", x = "Ecotype") +
   theme_bw() +
   theme(
     panel.grid.minor = element_blank(),
@@ -163,10 +172,15 @@ all_points<-ggplot(freq_plot_data, aes(x = type, y = o_e, fill = type)) +
     axis.text.y = element_text(size = 10),
     axis.title.x = element_blank(),
     axis.ticks.x = element_blank(),
-    strip.text = element_text(size = 10),
-    strip.background = element_rect(fill = "grey95")
-  ) +
-  facet_wrap(~lake, ncol = 5)
+    strip.text = element_text(size = 10, face="bold")) +
+  facet_wrap2(
+    ~ lake,
+    ncol = 5,
+    strip = strip_themed(
+      background_x = elem_list_rect(fill = all_lake_cols),
+      text_x = elem_list_text(size = 10)
+    )
+  )
 
 ## all fig
 all_fig<-plot_grid(all_plot, all_points, rel_widths = c(5,6), nrow=1)
@@ -186,7 +200,7 @@ fst<-read.csv("02_tidy-data/other-data/ak-fst.csv") %>%
   mutate(genotype=paste0(pop1,pop2))
 
 ## adaptive fst
-adapt_fst<-read.csv("02_tidy-data/assortment/adaptive-fst-10.csv") %>% 
+adapt_fst<-read.csv("02_tidy-data/assortment/adaptive-fst-new.csv") %>% 
   # separate pair column into first and second
   separate(pair, into = c("first", "second"), sep = "\\.") %>%
   select(first,second,fst_adapt=weighted_fst) %>% 
