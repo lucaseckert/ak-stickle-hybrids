@@ -223,3 +223,54 @@ pure_plot<-ggplot(pures, aes(x=sqrt(count_exp),y=sqrt(count_obs),fill=source))+
         legend.position = "top",
         axis.title = element_text(size = 14),
         axis.text = element_text(size=12))
+
+## 2020 data
+length_20<-read.csv("02_tidy-data/assortment/length-data-2020.csv")
+
+data_1<-filter(data, year==1)
+
+data_1<-data_1 %>%
+  mutate(specimen=substr(fish_id,5,8),
+         specimen_new=str_replace_all(specimen,"O","0"),
+         fish_id=paste0(substr(fish_id,1,4),specimen_new)) %>%
+  select(-specimen,-specimen_new)
+
+data_1<-data_1 %>% select(-std_length) %>% 
+  full_join(select(length_20,fish_id,std_length,bent), by="fish_id") %>% 
+  mutate(f1=if_any(ends_with("round"), ~ .x == 0.5))
+
+data_1 %>% filter(!is.na(std_length), !is.na(f1)) %>% 
+  ggplot(aes(x=std_length, fill=f1))+
+  geom_histogram()+
+  scale_fill_manual(values = c("grey","black"), labels=c("Unknown","Confirmed F1"))+
+  labs(x="Standard Length (mm)", y="Count")+
+  theme_bw()+
+  facet_wrap(~lake)+
+  theme(panel.grid.minor = element_blank(),
+        legend.position = "top",
+        legend.title = element_blank(),
+        legend.text = element_text(size=14),
+        axis.title = element_text(size = 14),
+        axis.text = element_text(size=12),
+        strip.text = element_text(size=12, face="bold"),
+        strip.background = element_rect(fill = "grey95"))
+
+## outliers
+data_1<-data_1 %>% 
+  mutate(outlier=case_when(
+    lake=="CC" & std_length>60 ~ T,
+    lake=="FL" & std_length>70 ~ T,
+    TRUE ~ F))
+
+## final f1 data
+data_f1<-data_2 %>% 
+  filter(lake %in% c("LP","FL","CC") |
+           !lake %in% c("LP","FL","CC") & cluster==2) %>% 
+  filter(f2==F) %>% 
+  bind_rows(filter(data_1, outlier==F))
+
+## saving
+write.csv(data_f1, file = "02_tidy-data/assortment/final-f1-data.csv",
+          quote = F, row.names = F)
+
+
