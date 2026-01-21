@@ -82,7 +82,8 @@ pop_summary<-data.frame(
   p_value = sapply(hwe_by_lake, function(x) x[, "Pr.exact"]),
   chi_sq   = sapply(hwe_by_lake, function(x) x[, "chi^2"]),
   df      = sapply(hwe_by_lake, function(x) x[, "df"])) %>% 
-  mutate(p_adj=p.adjust(p_value, method = "BH"))
+  mutate(p_adj=p.adjust(p_value, method = "BH"),
+         group="source")
 
 pop_summary %>% 
   select(lake,Ho,He,Fis,p_adj)
@@ -114,7 +115,8 @@ reg_summary<-data.frame(
   p_value = sapply(hwe_by_lake_reg, function(x) x[, "Pr.exact"]),
   chi_sq   = sapply(hwe_by_lake_reg, function(x) x[, "chi^2"]),
   df      = sapply(hwe_by_lake_reg, function(x) x[, "df"])) %>% 
-  mutate(p_adj=p.adjust(p_value, method = "BH"))
+  mutate(p_adj=p.adjust(p_value, method = "BH"),
+         group="region")
 
 ## by ecotype
 eco_data<-gen_data %>% 
@@ -146,4 +148,12 @@ eco_summary<-data.frame(
   p_value = sapply(hwe_by_lake_eco, function(x) x[, "Pr.exact"]),
   chi_sq   = sapply(hwe_by_lake_eco, function(x) x[, "chi^2"]),
   df      = sapply(hwe_by_lake_eco, function(x) x[, "df"])) %>% 
-  mutate(p_adj=p.adjust(p_value, method = "BH"))
+  mutate(p_adj=p.adjust(p_value, method = "BH"),
+         group="ecotype")
+
+## combined summary
+assortment_summary<-bind_rows(pop_summary, reg_summary, eco_summary) %>% 
+  select(group, lake, Ho, He, Fis, p_value, p_adj, chi_sq, df)
+
+write.csv(assortment_summary, "02_tidy-data/assortment/assortment-summary.csv", row.names = F)
+

@@ -43,6 +43,10 @@ div_data<-fst %>%
   mutate(morph=delta_ld) %>% 
   select(genotype,fst,fst_adapt,morph)
 
+## saving
+write.csv(div_data, file="02_tidy-data/assortment/divergence-data.csv",
+          quote=F, row.names = F)
+
 ## merging with freq data
 data<-freq_data %>% 
   left_join(div_data, by="genotype") %>% 
