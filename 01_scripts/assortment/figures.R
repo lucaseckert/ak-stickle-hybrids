@@ -152,12 +152,45 @@ freq_plot_data<-freq_data %>%
          allele_region_2=allele_region[allele_2],
          genotype_region=if_else(allele_region_1==allele_region_2,"pure","admixed"),
          genotype_ecotype=if_else(allele_ecotype_1==allele_ecotype_2,"pure","admixed"),
+         genotype_ecotype_2=case_when(
+           allele_ecotype_1=="B" & allele_ecotype_2=="B" ~ "Benthic",
+           allele_ecotype_1=="L" & allele_ecotype_2=="L" ~ "Limnetic",
+           TRUE ~ "Hybrid"),
          o_e_raw=count_obs-count_exp_raw) %>% 
   select(lake, genotype, o_e_raw, starts_with("genotype_")) %>% 
   pivot_longer(cols = starts_with("genotype_"),
                names_to = "group",
                values_to = "type",
                names_prefix = "genotype_")
+
+## qucik ecotype plot
+freq_plot_data %>% filter(lake %in% both_lakes) %>% 
+  filter(group=="ecotype_2") %>% 
+  ggplot(aes(x=type, y=o_e_raw, fill=type))+
+  geom_jitter(shape=21, size=3, alpha=1, width=0.15)+
+  scale_fill_manual(values = c("#74C476","#70B9A6","#6BAED6"))+
+  labs(y="Obs. Count - Exp. Count")+
+  theme_bw()+
+  theme(legend.position = "bottom",
+        legend.title = element_blank(),
+        legend.text = element_text(size=12),
+        axis.title.y = element_text(size=12),
+        axis.text.y = element_text(size=10),
+        axis.title.x = element_blank(),
+        axis.text.x = element_blank(),
+        axis.ticks.x = element_blank(),
+        strip.background = element_rect(fill="#70B9A6"),
+        strip.text = element_text(size=12, face="bold"))+
+  facet_wrap(~lake)
+
+ggsave(filename = "03_figures/assortment/assort-eco-supp-fig.tiff",
+       device = "tiff",
+       width = 800, height=400, units = "px",
+       dpi=300, scale=3)
+
+## getting rid of that
+freq_plot_data<-freq_plot_data %>% 
+  filter(group!="ecotype_2")
 
 ## means
 freq_plot_means<-freq_plot_data %>% 
@@ -635,7 +668,7 @@ p$data <- left_join(p$data, select(morph,source,ld), by = c("label" = "source"))
 lim <- max(abs(range(morph$ld, na.rm = TRUE)))
 
 ## plotting the tree
-tree_plot<-p +
+adapt_plot<-p +
   geom_tippoint(aes(color = ld), size = 5) +
   geom_tiplab(size = 4, hjust = -0.5) +
   scale_color_gradientn(colors = rev(source_cols_alt), limits = c(-lim, lim), name = "Body Shape LD") +
@@ -648,8 +681,22 @@ tree_plot<-p +
         legend.key.height = unit(0.25, "cm"),
         plot.margin = margin(0, 10, 0, 0, unit = "pt"))
 
-ggsave(tree_plot, filename = "03_figures/assortment/adaptive-tree.tiff",
+## div plot
+fst_morph<-ggplot(div_data, aes(x=morph, y=fst_adapt))+
+  geom_point(shape=21, size=3, fill="grey75", alpha=0.75)+
+  geom_smooth(method="lm", se=F, linetype="dashed", color="grey25", linewidth=0.75)+
+  labs(x="Morphological Divergence (Δ LD)", y="Genetic Divergence (Adaptive FST)")+
+  theme_bw()+
+  theme(panel.grid.minor = element_blank(),
+        axis.title.x = element_text(size=12),
+        axis.title.y = element_text(size=12),
+        axis.text.x = element_text(size=10),
+        axis.text.y = element_text(size=10))
+
+plot_grid(fst_morph, adapt_plot, ncol=2, rel_widths = c(1,1))
+
+ggsave(filename = "03_figures/assortment/adaptive-tree-supp.tiff",
        device = "tiff",
-       width = 700, height=600, units = "px",
-       dpi=300, scale=1.5)
+       width = 1200, height=600, units = "px",
+       dpi=300, scale=2.5)
 
