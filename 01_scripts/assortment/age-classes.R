@@ -4,16 +4,8 @@
 library(tidyverse)
 library(cowplot)
 
-## for factors
-sources<-c("SR","WK","LG","SL","WB","FG","WT","TL")
-benthic_sources<-c("FG","TL","WB","WT")
-limnetic_sources<-c("LG","SL","SR","WK")
-lakes<-c("CC","LL","LP","CL","FL","HL","RL","GL","LO")
-limnetic_lakes<-c("CL","FL","HL","RL")
-benthic_lakes<-c("CC","LL","LP")
-both_lakes<-c("LO","GL")
-source_cols_alt<-c("#08519c","#3182bd","#6baed6","#bdd7e7",
-                   "#bae4b3","#74c476","#31a354","#006d2c")
+## constants
+source(here::here("02_tidy-data/constants.R"))
 
 ## ancestry data
 data<-read.csv("02_tidy-data/final-ancestry.csv") %>% 
@@ -144,7 +136,7 @@ data_f1<-data_2 %>%
   filter(lake %in% c("LP","FL","CC") |
            !lake %in% c("LP","FL","CC") & cluster==2) %>% 
   filter(f2==F) %>% 
-  bind_rows(filter(data_1, outlier==F))
+  bind_rows(filter(data_1, outlier==F, !is.na(FG_round)))
 
 ## saving
 write.csv(data_f1, file = "02_tidy-data/assortment/final-f1-data.csv",

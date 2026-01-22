@@ -4,6 +4,9 @@
 library(tidyverse)
 library(broom)
 
+## constants
+source(here::here("02_tidy-data/constants.R"))
+
 ## data
 data<-read.csv("02_tidy-data/assortment/final-f1-data.csv") %>% 
   filter(!is.na(std_length), !is.na(FG_round),
