@@ -45,27 +45,58 @@ freq_plot_data<-freq_data %>%
          genotype_ecotype_2=case_when(
            allele_ecotype_1=="B" & allele_ecotype_2=="B" ~ "Benthic",
            allele_ecotype_1=="L" & allele_ecotype_2=="L" ~ "Limnetic",
-           TRUE ~ "Hybrid"),
-         o_e_raw=count_obs-count_exp_raw) %>% 
-  select(lake, genotype, o_e_raw, starts_with("genotype_")) %>% 
+           TRUE ~ "Hybrid")) %>% 
+  left_join(read.csv("02_tidy-data/assortment/assortment-residuals.csv") %>% select(lake, genotype, count_exp_model=exp)) %>% 
+  select(lake, genotype, count_obs, count_exp_raw, count_exp_model, starts_with("genotype_")) %>% 
   pivot_longer(cols = starts_with("genotype_"),
                names_to = "group",
                values_to = "type",
-               names_prefix = "genotype_")
+               names_prefix = "genotype_") %>% 
+  mutate(o_e_raw = case_when(
+    group == "source" ~ count_obs - count_exp_raw,
+    group != "source" ~ count_obs - count_exp_model
+  ))
 
 ## qucik ecotype plot
+eco_annos<-summary_hierarchical_eco %>% 
+  mutate(lake=factor(lake, levels=both_lakes)) %>%
+  filter(p_value<0.1) %>%
+  mutate(x=2, 
+         y=-3.5,
+         label = paste0("hat(a)[e] == ", round(e_hat, 3)))
+
+eco_means<-freq_plot_data %>% 
+  filter(group=="ecotype_2", lake %in% both_lakes) %>% 
+  mutate(lake=factor(lake, levels=both_lakes)) %>%
+  group_by(lake, type) %>% 
+  summarise(mean_o_e=mean(o_e_raw, na.rm=T), .groups="drop")
+
 eco_assort<-freq_plot_data %>% filter(lake %in% both_lakes) %>% 
   filter(group=="ecotype_2") %>% 
   mutate(lake=factor(lake, levels=both_lakes))%>%
   ggplot(aes(x=type, y=o_e_raw, fill=type))+
-  geom_jitter(shape=21, size=3, alpha=1, width=0.15)+
+  geom_hline(yintercept = 0, linetype="dashed", color="grey50")+
+  geom_jitter(shape=21, size=3, alpha=1, width=0.05)+
+  geom_point(
+    data = eco_means,
+    aes(x = type, y = mean_o_e),
+    shape = 3, size = 3, stroke = 1,
+    show.legend = FALSE) +
+   geom_text(
+    data = eco_annos,
+    aes(x, y, label = label),
+    parse = T,
+    inherit.aes = FALSE,
+    size=4)+
   scale_fill_manual(values = eco_cols)+
   labs(y="Obs. Count - Exp. Count")+
   theme(axis.title.x = element_blank(),
         axis.text.x = element_blank(),
         axis.ticks.x = element_blank(),
         strip.background = element_rect(fill=both_col),
-        strip.text = element_text(size=12, face="bold"))+
+        strip.text = element_text(size=12, face="bold"),
+        legend.margin = margin(t = -2, r = 0, b = 0, l = 0, unit = "pt"),
+        legend.box.margin = margin(t = -2, r = 0, b = 0, l = 0, unit = "pt"))+
   facet_wrap(~lake)
 
 ## saving
@@ -103,34 +134,46 @@ freq_plot_means <- bind_rows(freq_plot_means, means_all) %>%
 assortment_df<-read.csv("02_tidy-data/assortment/assortment-summary.csv") %>% 
   mutate(group=factor(group, levels=c("source","region","ecotype"), labels = c("Source","Region","Ecotype")),
          lake=factor(lake, levels=c("All",limnetic_lakes,benthic_lakes,both_lakes))) %>% 
-  filter(p_adj<0.05) %>% 
+  filter(p_value<0.1) %>% 
   mutate(x=1.5, 
          y=-11,
          label = paste0("F[IS]==", round(Fis, 2)))
 
+assortment_df<-read.csv("02_tidy-data/assortment/assortment-test-results.csv") %>% 
+  mutate(subscript=substr(group,1,1)) %>% 
+  mutate(group=factor(group, levels=c("source","region","ecotype"), labels = c("Source","Region","Ecotype")),
+         lake=factor(lake, levels=c("All",limnetic_lakes,benthic_lakes,both_lakes))) %>% 
+  filter(p_value<0.1) %>% 
+  mutate(x=1.5, 
+         y=-11,
+         label = case_when(
+           subscript=="s" ~ paste0("hat(a)[s]==", round(estimate, 2)),
+           subscript=="e" ~ paste0("hat(a)[e]==", round(estimate, 2)),
+           subscript=="r" ~ paste0("hat(a)[r]==", round(estimate, 2))))
+
 
 ## plotting
 all_plot<-freq_plot_data %>% 
-  filter(group!="Ecotype") %>% 
+  filter(group!="Ecotype", lake!="All") %>% 
 ggplot(aes(x = type, y = o_e_raw, fill = type)) +
   geom_line(
-    data = filter(freq_plot_means, group!="Ecotype"),
+    data = filter(freq_plot_means, group!="Ecotype", lake!="All"),
     aes(x = type, y = mean_o_e, group = interaction(lake, group)),
     linewidth = 0.5,
     color = "black",
     linetype = "dashed") +
-  geom_jitter(shape=21, size=2, alpha=0.75, width=0.15) +
+  geom_jitter(shape=21, size=2.5, alpha=0.75, width=0) +
   geom_point(
-    data = filter(freq_plot_means, group!="Ecotype"),
+    data = filter(freq_plot_means, group!="Ecotype", lake!="All"),
     aes(x = type, y = mean_o_e),
-    shape = 3, size = 3, stroke = 1,
+    shape = 3, size = 4, stroke = 1,
     show.legend = FALSE) +
   geom_text(
-    data = filter(assortment_df, group!="Ecotype"),
+    data = filter(assortment_df, group!="Ecotype", lake!="All"),
     aes(x, y, label = label),
     parse = T,
     inherit.aes = FALSE,
-    size=3)+
+    size=3.5)+
   scale_fill_manual(values = geno_cols,
                     labels = geno_labs) +
   scale_x_discrete(labels = c("", "")) +
@@ -150,7 +193,17 @@ ggplot(aes(x = type, y = o_e_raw, fill = type)) +
     rows = vars(group),
     scales = "free_x",
     strip = strip_themed(
-      background_x = elem_list_rect(fill = all_lake_cols)))
+      background_x = elem_list_rect(fill = all_lake_cols[-1])))
+
+all_plot_vert<-all_plot+
+  theme(legend.position = "none")+
+  facet_grid2(
+    rows = vars(lake),
+    cols = vars(group),
+    scales = "free_x",
+    strip = strip_themed(
+      background_y = elem_list_rect(fill = all_lake_cols)))
+  
 
 ## ecotype
 eco_plot<-freq_plot_data %>% 
@@ -162,20 +215,20 @@ eco_plot<-freq_plot_data %>%
     linewidth = 0.5,
     color = "black",
     linetype = "dashed") +
-  geom_jitter(shape=21, size=2, alpha=0.75, width=0.15) +
+  geom_jitter(shape=21, size=3.5, alpha=0.75, width=0) +
   geom_point(
     data = filter(freq_plot_means, group=="Ecotype", lake %in% both_lakes),
     aes(x = type, y = mean_o_e),
-    shape = 3, size = 3, stroke = 1,
+    shape = 3, size = 4, stroke = 1,
     show.legend = FALSE) +
   geom_text(
     data = filter(assortment_df, group=="Ecotype"),
-    aes(x, y=-4, label = label),
+    aes(x, y=-3, label = label),
     parse = T,
     inherit.aes = FALSE,
-    size=4)+
-  scale_fill_manual(values = eco_cols,
-                    labels = eco_labs) +
+    size=4.5)+
+  scale_fill_manual(values = geno_cols,
+                    labels = geno_labs) +
   scale_x_discrete(labels = c("", "")) +
   labs(y = "Obs. Count - Exp. Count") +
   theme(
@@ -198,12 +251,23 @@ eco_plot<-freq_plot_data %>%
     strip = strip_themed(
       background_x = elem_list_rect(fill = both_col)))
 
+eco_plot_vert<-eco_plot+
+  facet_grid2(
+    rows = vars(lake),
+    cols = vars(group),
+    scales = "free_x",
+    strip = strip_themed(
+      background_y = elem_list_rect(fill = both_col)))
+
 assort_plot<-plot_grid(all_plot, eco_plot, ncol=2, rel_widths = c(3,1))
 
 save_fig(
   plot = assort_plot,
   filename = "03_figures/assortment/assortment-fig-new.tiff",
   width = 1, height=0.33)
+
+assort_plot_vert<-plot_grid(all_plot_vert, eco_plot_vert, ncol=1, rel_heights = c(4,1))
+
  
 #### DIVERGENCE FIGS ####
 
@@ -222,7 +286,7 @@ fig_data<-bind_rows(div_data,div_data_all) %>%
   mutate(lake=factor(lake, levels=c("All",lakes))) %>% 
   pivot_longer(cols = c(fst, fst_adapt, morph), names_to = "divergence", values_to = "value") %>%
   mutate(divergence=factor(divergence, levels=c("fst","fst_adapt","morph"),
-                           labels=c("Genetic (neutral)","Genetic (adaptive)","Morphological"))) %>%
+                           labels=c("Genetic (genome-wide)","Genetic (adaptive)","Morphological"))) %>%
   filter(type=="admixed")
 
 ## quick plot

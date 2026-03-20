@@ -2,9 +2,14 @@
 
 ## packages
 library(tidyverse)
+library(ggh4x)
+library(broom)
+library(broom.mixed)
+library(purrr)
 
 ## lake factors
 sources<-c("SR","WK","LG","SL","WB","FG","WT","TL")
+sources_morph<-c("WK","SR","LG","SL","FG","WB","WT","TL")
 
 benthic_sources<-c("FG","TL","WB","WT")
 limnetic_sources<-c("LG","SL","SR","WK")
@@ -37,7 +42,7 @@ both_col<-"#70B9A6"
 
 ## for genotypes
 geno_levels<-c("admixed", "pure")
-geno_labs<-c("Admixed", "Pure")
+geno_labs<-c("Hybrid", "Pure")
 geno_cols<-c("grey55","grey95")
 
 ## figure themes

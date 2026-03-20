@@ -3,15 +3,14 @@
 ## packages
 library(tidyverse)
 library(broom)
+library(ggh4x)
 
 ## constants
 source(here::here("02_tidy-data/constants.R"))
 
 ## data
 data<-read.csv("02_tidy-data/assortment/final-f1-data.csv") %>% 
-  filter(!is.na(std_length), !is.na(FG_round),
-         bent.x=="N" | is.na(bent.x),
-         bent.y=="N" | is.na(bent.y)) %>% 
+  filter(!is.na(std_length), !is.na(FG_round)) %>% 
   select(fish_id, lake, year, std_length, ends_with("round"))
 
 ## hybrids
@@ -38,7 +37,7 @@ source_plot<-ggplot(data, aes(x=hybrid, y=std_length, fill=hybrid))+
     linewidth = 0.5,
     color = "black",
     linetype = "dashed") +
-  scale_fill_manual(values = c("grey55","grey90"), labels=c("Admixed","Pure"))+
+  scale_fill_manual(values = c("grey55","grey90"), labels=geno_labs)+
   labs(y="Standard Length (mm)")+
   theme_bw()+
   theme(panel.grid.minor = element_blank(),
@@ -62,6 +61,49 @@ source_plot<-ggplot(data, aes(x=hybrid, y=std_length, fill=hybrid))+
              cols=vars(lake),
              strip = strip_themed(
                background_x = elem_list_rect(fill = all_lake_cols[-1])))
+
+data %>% filter(LG_round>0, lake=="RL") %>% 
+ggplot(aes(x=hybrid, y=std_length, fill=hybrid))+
+  geom_jitter(shape=21, size=2, alpha=0.75, width=0.15)+
+  #geom_point(
+    #data = means,
+    #aes(x = hybrid, y = mean_length),
+    #shape = 3, size = 3, stroke = 1,
+    #show.legend = FALSE) +
+  #geom_line(
+    #data = means,
+    #aes(x = hybrid, y = mean_length, group = interaction(lake, year)),
+    #linewidth = 0.5,
+    #color = "black",
+    #linetype = "dashed") +
+  scale_fill_manual(values = c("grey55","grey90"), labels=c("Admixed","Pure"))+
+  labs(y="Standard Length (mm)")+
+  theme_bw()+
+  theme(panel.grid.minor = element_blank(),
+        legend.position = "bottom",
+        legend.title = element_blank(),
+        legend.text = element_text(size=11),
+        axis.title.y = element_text(size = 10),
+        axis.text.y = element_text(size=10),
+        axis.title.x = element_blank(),
+        axis.text.x = element_blank(),
+        axis.ticks.x = element_blank(),
+        strip.text = element_text(size=10, face="bold"),
+        strip.background = element_rect(fill="grey95"))+
+  guides(
+    fill = guide_legend(
+      override.aes = list(
+        size = 3.5,
+        alpha = 1,
+        shape = 21)))+
+  facet_grid2(rows=vars(year),
+              cols=vars(lake),
+              strip = strip_themed(
+                background_x = elem_list_rect(fill = all_lake_cols[-1])))
+
+ggsave(filename = "03_figures/assortment/lg-selection.tiff",
+       width = 500, height=400, units = "px",
+       dpi=300, scale=3)
 
 ## eco hybrids
 eco_data<-data %>% 
@@ -154,6 +196,20 @@ results_clean<-results_df %>%
   mutate(p_adj=p.adjust(p.value, method="BH")) %>% 
   ungroup()
 
+## export
+results_clean %>% 
+  mutate(across(c(estimate, std.error, statistic), round, 3),
+         p.value=if_else(p.value<0.001, "<0.001", as.character(round(p.value, 3))),
+         p_adj=if_else(p_adj<0.001, "<0.001", as.character(round(p_adj, 3)))) %>%
+  mutate(lake=factor(lake, levels=c(limnetic_lakes, benthic_lakes, both_lakes))) %>% 
+  arrange(lake) %>% 
+  flextable::flextable() %>% 
+  print(preview = "docx")
+
+## LG RL
+lg_rl_model<-lm(std_length ~ hybrid + year, data = filter(data, lake %in% "RL", LG_round>0))
+summary(lg_rl_model)
+
 ## ecotype models
 eco_results_df<-data.frame()
 for (lake_name in unique(eco_data$lake)) {
@@ -176,11 +232,21 @@ for (lake_name in unique(eco_data$lake)) {
 
 ## cleaning
 eco_results_clean<-eco_results_df %>%
-  filter(term != "yearAge 2") %>%
+  #filter(term != "yearAge 2") %>%
   select(lake, term, estimate, std.error, statistic, p.value) %>%
   group_by(term) %>%
   mutate(p_adj=p.adjust(p.value, method="BH")) %>% 
   ungroup()
+
+eco_results_clean %>% 
+  mutate(across(c(estimate, std.error, statistic), round, 3),
+         p.value=if_else(p.value<0.001, "<0.001", as.character(round(p.value, 3))),
+         p_adj=if_else(p_adj<0.001, "<0.001", as.character(round(p_adj, 3)))) %>%
+  mutate(lake=factor(lake, levels=both_lakes)) %>% 
+  arrange(lake) %>% 
+  flextable::flextable() %>% 
+  print(preview = "docx")
+
 
 eco_results_df2<-data.frame()
 for (lake_name in unique(eco_data$lake)) {
