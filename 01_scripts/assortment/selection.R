@@ -13,15 +13,21 @@ data<-read.csv("02_tidy-data/assortment/final-f1-data.csv") %>%
   filter(!is.na(std_length), !is.na(FG_round)) %>% 
   select(fish_id, lake, year, std_length, ends_with("round"))
 
+## adding mass
+data<-data %>% 
+  left_join(select(read.csv("02_tidy-data/other-data/lethal-data.csv"), fish_id=fishID, mass))
+
 ## hybrids
 data<-data %>% 
   mutate(hybrid=if_any(ends_with("round"), ~ .x == 0.5),
          hybrid=factor(hybrid, levels=c(T,F), labels=c("Admixed","Pure")),
          lake=factor(lake, levels=c(limnetic_lakes, benthic_lakes, both_lakes)),
-         year=factor(year, levels=c(1,2), labels=c("Age 1","Age 2")))
+         year=factor(year, levels=c(1,2), labels=c("Age 1","Age 2")),
+         k=100000*mass/std_length^3)
 
 means<-data %>% group_by(lake, year, hybrid) %>% 
-  summarize(mean_length=mean(std_length, na.rm = T))
+  summarize(mean_length=mean(std_length, na.rm = T),
+            mean_k=mean(k, na.rm = T))
 
 ## plotting
 source_plot<-ggplot(data, aes(x=hybrid, y=std_length, fill=hybrid))+
@@ -272,10 +278,93 @@ eco_results2_clean<-eco_results_df2 %>%
   mutate(p_adj=p.adjust(p.value, method="BH")) %>% 
   ungroup()
 
+#### CONDITION ####
 
+## plotting
+condition_plot<-ggplot(data, aes(x=hybrid, y=k, fill=hybrid))+
+  geom_jitter(shape=21, size=2, alpha=0.75, width=0.15)+
+  geom_point(
+    data = means,
+    aes(x = hybrid, y = mean_k),
+    shape = 3, size = 3, stroke = 1,
+    show.legend = FALSE) +
+  geom_line(
+    data = means,
+    aes(x = hybrid, y = mean_k, group = interaction(lake, year)),
+    linewidth = 0.5,
+    color = "black",
+    linetype = "dashed") +
+  scale_fill_manual(values = c("grey55","grey90"), labels=geno_labs)+
+  labs(y="Condition (K)")+
+  theme_bw()+
+  theme(panel.grid.minor = element_blank(),
+        legend.position = "bottom",
+        legend.title = element_blank(),
+        legend.text = element_text(size=11),
+        axis.title.y = element_text(size = 10),
+        axis.text.y = element_text(size=10),
+        axis.title.x = element_blank(),
+        axis.text.x = element_blank(),
+        axis.ticks.x = element_blank(),
+        strip.text = element_text(size=10, face="bold"),
+        strip.background = element_rect(fill="grey95"))+
+  guides(
+    fill = guide_legend(
+      override.aes = list(
+        size = 3.5,
+        alpha = 1,
+        shape = 21)))+
+  facet_grid2(
+              cols=vars(lake),
+              strip = strip_themed(
+                background_x = elem_list_rect(fill = all_lake_cols[-1])))
 
+## saving
+save_fig(
+  plot = condition_plot,
+  filename = "03_figures/assortment/condition-fig.tiff",
+  width = 1, height=0.3)
 
+## models for each lake
+condition_df<-data.frame()
+for (lake_name in lakes[-8]) {
+  lake_data <- filter(data, lake == lake_name)
+  model <- lm(scale(k) ~ hybrid, data = lake_data)
+  tidy_res <- broom::tidy(model) %>%
+    filter(term != "(Intercept)") %>%
+    mutate(
+      lake = lake_name
+    )
+  
+  condition_df <- bind_rows(condition_df, tidy_res)
+}
 
+## cleaning
+condition_clean<-condition_df %>% 
+  select(lake, term, estimate, std.error, statistic, p.value) %>% 
+  mutate(term = case_when(
+    term=="hybridPure" ~ "genoytpe",
+    term=="yearAge 2" ~ "year",)) %>% 
+  group_by(term) %>% 
+  mutate(p_adj=p.adjust(p.value, method="BH")) %>% 
+  ungroup()
 
+condition_clean %>% 
+  mutate(
+    across(c(estimate, std.error, statistic), round, digits=3),
+         p.value=if_else(p.value<0.001, "<0.001", as.character(round(p.value, 3))),
+         p_adj=if_else(p_adj<0.001, "<0.001", as.character(round(p_adj, 3)))) %>%
+  mutate(lake=factor(lake, levels=c(limnetic_lakes, benthic_lakes, both_lakes))) %>% 
+  arrange(lake) %>% 
+  flextable::flextable() %>% 
+  print(preview = "docx")
 
+## LG
+lm(scale(k) ~ hybrid, data = filter(data, lake %in% "RL", LG_round>0)) %>% summary()
 
+## eco model
+eco_cond_data<-filter(eco_data, lake=="LO") %>% 
+  mutate(ecotype = factor(ecotype),
+         ecotype = relevel(ecotype, ref = "hybrid"))
+
+lm(k ~ ecotype, data = eco_cond_data) %>% summary()
