@@ -3,10 +3,8 @@
 ## Description: quantifying source population success from inferred ancestry data
 ## Author: Lucas Eckert (lucas.eckert@mail.mcgill.ca)
 
-## packages 
-library(tidyverse)
-library(cowplot)
-library(patchwork)
+## constants
+source(here::here("02_tidy-data/constants.R"))
 
 ## ancestry data
 ancestry_data<-read.csv("./02_tidy-data/final-ancestry.csv")
@@ -31,6 +29,9 @@ ancestry_data<-ancestry_data %>% mutate(year=case_when(
   year==23 & lake=="GL" ~ 1,
   year==24 & lake=="GL" ~ 2
 ))
+
+## 
+ancestry_data %>% count(year,lake)
 
 ## by year, find the proportion of entries where one of the "_round" columns =1
 admixture<-ancestry_data %>%
@@ -78,18 +79,42 @@ stocks<-stocks %>% mutate(actual_stocked=stocked-dead) %>%
   mutate(source = factor(source, levels=sources),
          lake = factor(lake, levels = lakes))
 
+count_data<-stocks %>% 
+  select(lake, source, count_t0=actual_stocked, prop_t0=prop_actual_stocked)
+
 ## lethal
 lethal<-ancestry_data %>% filter(lake%in%lakes) %>% 
   group_by(lake, year) %>%
   summarize(across(all_of(round_cols), sum, na.rm = TRUE), .groups = "drop") %>%
   pivot_longer(cols = all_of(round_cols), names_to = "source", values_to = "count") %>%
-  mutate(source=substr(source,1,2)) %>% 
-  group_by(lake, year) %>%
+  mutate(source=substr(source,1,2))
+
+lethal_totals<-lethal %>% 
+  filter(year %in% c(1,2)) %>%
+  group_by(lake, year) %>% 
+  summarize(N = sum(count), .groups = "drop") %>% 
+  pivot_wider(names_from = year, values_from = N, names_prefix = "N_t")
+
+lethal_counts<-lethal %>% group_by(lake, year) %>% 
+  filter(year %in% c(1,2)) %>%
+  mutate(prop = count / sum(count)) %>%
+  mutate(source = factor(source, levels=sources),
+         lake = factor(lake, levels=lakes)) %>% 
+  select(lake, year, source, count, prop) %>% 
+  pivot_wider(names_from = year, values_from = c(count, prop), names_glue = "{.value}_t{year}", values_fill = NA)
+
+lethal<-lethal %>% group_by(lake, year) %>% 
   mutate(prop = count / sum(count)) %>%
   mutate(source = factor(source, levels=sources),
          lake = factor(lake, levels=lakes)) %>% 
   select(lake, year, source, prop) %>% 
   pivot_wider(names_from = year, values_from = prop,names_glue = "prop_{year}",values_fill = NA)
+
+count_data<-count_data %>% left_join(lethal_counts) %>% 
+  left_join(lethal_totals)
+
+write.csv(count_data, file="02_tidy-data/source-success-counts.csv",
+          quote = F, row.names = F)
 
 ## success data to export
 ep<-0.01546392
@@ -173,13 +198,69 @@ deltas<-left_join(stocks,lethal) %>%
 ## this one maybe
 deltas_plot <- deltas %>%
   filter(!is.na(delta), time != 3) %>%
-  mutate(lake = factor(lake, levels = c(benthic_lakes, both_lakes, limnetic_lakes)))
+  mutate(lake = factor(lake, levels = c(limnetic_lakes, benthic_lakes, both_lakes)))
 
-deltas_fig<- ggplot(deltas_plot, aes(x = time, y = delta, color = source))+
+design1 <- "
+ ABCD#
+ EFGHI
+"
+
+deltas_fig<- ggplot(deltas_plot, aes(x = time, y = delta_scaled, color = source))+
   geom_hline(yintercept = 0, linetype="dashed", color="grey", linewidth=0.75)+
   geom_line(linewidth=1.25, alpha=0.7)+
   geom_point(aes(shape = source), size=4.5)+
-  scale_shape_manual(values = shape_vals)+
+  scale_shape_manual(values = shape_vals,labels=paste0("S-",sources))+
+  scale_x_continuous(
+    breaks = c(0, 1, 2),
+    labels = c("0", "1", "2"),
+    expand = expansion(mult = c(0.1, 0.1)))+
+  scale_color_manual(values=source_cols_alt, labels=paste0("S-",sources))+
+  theme_bw()+
+  labs(x="Year", y=expression(Delta~"Proportion"), color="Source\nPopulation", shape="Source\nPopulation")+
+  guides(color = guide_legend(
+    override.aes = list(
+        linetype = 0,
+        linewidth = 0)))+
+  ggtitle("Recipient Lake")+
+  facet_manual(
+    ~factor(lake, labels = paste0("R-", c(limnetic_lakes, benthic_lakes, both_lakes))),
+    design=design1)+
+    #strip = strip_themed(
+      #background_x = elem_list_rect(fill = c(rep(limnetic_col,4),rep(benthic_col,3),rep(both_col,2)))))+
+  theme(panel.grid.minor = element_blank(),
+        plot.title = element_text(size=16, hjust=0.5, face="bold"),
+        legend.position = "inside",
+        legend.position.inside = c(0.9,0.825),
+        axis.title = element_text(size = 16),
+        axis.text = element_text(size=14),
+        legend.text = element_text(size=14),
+        legend.title = element_blank(),
+        strip.background = element_rect(fill = "grey95"),
+        strip.text = element_text(size=14, face="bold"))
+
+ggsave(deltas_fig,
+       filename = "03_figures/delta-prop-fig.tiff",
+       device = "tiff",
+       width = 1440, height=900, units = "px",
+       dpi=300, scale=2)
+
+## other way
+design2 <- "
+ ABCD
+ EFGH
+"
+
+source_fig<-deltas_plot %>% 
+  mutate(ecotype=case_when(
+    lake %in% limnetic_lakes ~ "Limnetic",
+    lake %in% benthic_lakes ~ "Benthic",
+    lake %in% both_lakes ~ "Both"
+  )) %>%
+  ggplot(aes(x = time, y = delta_scaled, group = lake, color=source))+
+  geom_hline(yintercept = 0, linetype="dashed", color="grey", linewidth=0.75)+
+  geom_line(linewidth=1.25, alpha=0.7)+
+  geom_point(aes(shape=source), size=4.5)+
+  scale_shape_manual(values = shape_vals,labels=paste0("S-",sources))+
   scale_x_continuous(
     breaks = c(0, 1, 2),
     labels = c("0", "1", "2"),
@@ -189,24 +270,32 @@ deltas_fig<- ggplot(deltas_plot, aes(x = time, y = delta, color = source))+
   labs(x="Year", y=expression(Delta~"Proportion"), color="Source\nPopulation", shape="Source\nPopulation")+
   guides(color = guide_legend(
     override.aes = list(
-        linetype = 0,
-        linewidth = 0)))+
-  facet_wrap(~lake, nrow=2, dir="lb")+
+      linetype = 0,
+      linewidth = 0)))+
+  ggtitle("Source Population")+
+  facet_manual(
+    ~factor(source, labels = paste0("S-", sources)),
+    design = design2)+
+    #strip = strip_themed(
+     #background_x = elem_list_rect(fill = source_cols_alt),
+     #text_x = elem_list_text(color = c(rep("white",2),rep("black",4),rep("white",2)))))+
   theme(panel.grid.minor = element_blank(),
-        legend.position = "inside",
-        legend.position.inside = c(0.9,0.8),
+        plot.title = element_text(size=16, hjust=0.5, face="bold"),
+        legend.position = "none",
         axis.title = element_text(size = 16),
         axis.text = element_text(size=14),
-        legend.text = element_text(size=14),
-        legend.title = element_text(size = 16, hjust=0.5, face="bold"),
-        strip.text = element_text(size=14, face="bold"),
-        strip.background = element_rect(fill = "grey95"))
+        strip.background = element_rect(fill = "grey95"),
+        strip.text = element_text(size=14, face="bold"))
 
-ggsave(deltas_fig,
-       filename = "03_figures/delta-prop-fig.tiff",
-       device = "tiff",
-       width = 1440, height=900, units = "px",
-       dpi=300, scale=2)
+fig2<-cowplot::plot_grid(deltas_fig, source_fig,
+          nrow = 2,
+          rel_heights = c(1,0.9))
+
+save_fig(
+  plot = fig2,
+  filename = "03_figures/fig2-new.tiff",
+  width = 0.75, height=0.75)
+
 
 ## dans idea
 facet_levels <- c(
@@ -303,9 +392,9 @@ loon<-filter(deltas, lake=="LO", time<4, time>0) %>%
 loon_plot<-ggplot(loon, aes(x=time, y=delta, color=source))+
   geom_line(aes(color=source), alpha=0.75, linewidth =1.5)+
   geom_point(aes(shape = source), size=6)+
-  scale_shape_manual(values = shape_vals)+
+  scale_shape_manual(values = shape_vals, labels = paste0("S-",sources))+
   geom_smooth(method="lm", color="grey50", se=F, linewidth=1, linetype="dashed")+
-  scale_color_manual(values=source_cols_alt)+
+  scale_color_manual(values=source_cols_alt, labels = paste0("S-",sources))+
   scale_x_continuous(breaks=c(1,2,3),
                      labels = c("Year 1","Year 2","Year 3"))+
   labs(x="Year", y=expression("Abs."~Delta~"Proportion"), color="Source\nPopulation", shape="Source\nPopulation")+
@@ -376,7 +465,7 @@ chisq<-chisq.test(x=g_props$count, p=g_props$prop_actual_stocked)
 chisq$expected
 g_props$p_value_approx <- 2 * pnorm(-abs(chisq$residuals))
 
-time_fig<- plot_grid(g_plot,loon_plot, ncol = 2, rel_widths = c(1,1.3))
+time_fig<- cowplot::plot_grid(g_plot,loon_plot, ncol = 2, rel_widths = c(1,1.3))
 ggsave(time_fig, filename = "03_figures/timespans-fig.tiff",
        device = "tiff",
        width = 1440, height=550, units = "px",
