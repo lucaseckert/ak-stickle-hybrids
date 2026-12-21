@@ -15,7 +15,9 @@ data<-read.csv("02_tidy-data/assortment/final-f1-data.csv") %>%
 
 ## adding mass
 data<-data %>% 
-  left_join(select(read.csv("02_tidy-data/other-data/lethal-data.csv"), fish_id=fishID, mass))
+  left_join(select(read.csv("02_tidy-data/other-data/lethal-data.csv"), fish_id=fishID, mass, parasite_no)) %>% 
+  mutate(infected=if_else(parasite_no>0, T, F)) %>% 
+  select(-parasite_no)
 
 ## hybrids
 data<-data %>% 
@@ -25,6 +27,46 @@ data<-data %>%
          year=factor(year, levels=c(1,2), labels=c("Age 1","Age 2")),
          k=100000*mass/std_length^3)
 
+## infected plot
+data %>% 
+  filter(!is.na(infected)) %>%
+  ggplot(aes(x = hybrid, y = as.numeric(infected), fill = hybrid)) +
+  stat_summary(fun = mean, geom = "bar") +
+  scale_fill_manual(values = c("grey55", "grey90"), labels = geno_labs) +
+  #scale_y_continuous(limits = c(0, 1)) +
+  labs(y = "Proportion Infected") +
+  theme_bw() +
+  theme(
+    panel.grid.minor = element_blank(),
+    legend.position = "bottom",
+    legend.title = element_blank(),
+    legend.text = element_text(size = 11),
+    axis.title.y = element_text(size = 10),
+    axis.text.y = element_text(size = 10),
+    axis.title.x = element_blank(),
+    axis.text.x = element_blank(),
+    axis.ticks.x = element_blank(),
+    strip.text = element_text(size = 10, face = "bold"),
+    strip.background = element_rect(fill = "grey95")
+  ) +
+  guides(
+    fill = guide_legend(
+      override.aes = list(
+        size = 3.5,
+        alpha = 1,
+        shape = 21
+      )
+    )
+  ) +
+  facet_grid2(
+    #rows = vars(year),
+    cols = vars(lake),
+    strip = strip_themed(
+      background_x = elem_list_rect(fill = all_lake_cols[-1])
+    )
+  )
+
+## means
 means<-data %>% group_by(lake, year, hybrid) %>% 
   summarize(mean_length=mean(std_length, na.rm = T),
             mean_k=mean(k, na.rm = T))
