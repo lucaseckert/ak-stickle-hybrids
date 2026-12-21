@@ -1,6 +1,6 @@
 # Hybrid excess upon secondary contact in replicated experimental introductions
 
-Analysis code and data for Eckert, Bolnick, Peichel, Hendry & Barrett, *Hybrid excess upon secondary contact in replicated experimental introductions*.
+Analysis code and data for Eckert, Bolnick, Peichel, Hendry & Barrett, *Hybrid excess upon secondary contact in replicated experimental introductions*, accepted in *Evolution Letters*
 
 ## Reproducing the analysis
 
