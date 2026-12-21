@@ -1,7 +1,8 @@
 ## README: raw-data
 
-This folder contains all raw genotyping and environmental data, organized into the following folders:
+`snp-array-data/` contains the raw genotyping data from the two SNP arrays (benthic and limnetic):
 
--   `env-data/`: Contains all environmental data and ecological data, mostly water chemistry, macroinvertebrates, and zooplankton. The `env-data-cleaning.R` script is used to compile and clean this data, for further analysis.
+- `*-array/*-final-snps.csv`: the source-population-specific SNPs on each array, with the diagnostic allele (`Base_A`) and its frequency in the source population.
+- `*-array/*-data/`: raw genotype calls for each fish (one file per plate).
 
--   `snp-array-data/`: Contains all raw genotyping data from the SNP arrays, including the raw genotyping calls and information on the set of SNPs. The `ancestry-inference.R` script is used to infer proportional ancestry of each fish from these data.
+`01_scripts/01_ancestry-inference.R` infers the proportional source ancestry of each fish from these data.
